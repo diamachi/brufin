@@ -63,7 +63,7 @@ All screenshots use BruFin's built-in sample data, which you can load from the f
 | **Recurring bills** | Set monthly or split-payment schedules, see due dates, and post bills into expenses when paid. |
 | **Balances** | Track opening and closing liquid balances by month, compare changes, and optionally enable balance prompts. |
 | **Cards** | Manage credit cards, limits, statement dates, and card-linked spending. |
-| **Investments & loans** | Keep a manual investment list, estimate returns, record loans, and explore the effect of extra repayments. |
+| **Investments & loans** | Enter cost and current value for each holding, see gains or losses, and project growth with optional monthly contributions. Record loans and explore extra repayments. |
 | **Categories** | Add, remove, and restore default income and expense categories in Settings, or add a new category right inside the transaction form. Existing transactions keep their saved category label. |
 | **Payment methods** | Use the defaults (UPI, cash, debit card, net banking) or add your own channel — Sodexo, cheque, forex card, and so on — from Settings or the transaction form. |
 | **Data tools** | Export JSON backups or transaction CSVs; import backups; preview older BruFin exports and restore only new transactions. |

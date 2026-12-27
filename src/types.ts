@@ -24,11 +24,13 @@ export interface CreditCard {
   last4: string;
   limit: number;
   statementDay: number; // day of month, e.g. 20
-  gradient: string;
-  colorHex: string;
-  pastelBg: string;
-  pastelText: string;
-  pastelBorder: string;
+  cardTone?: 'theme' | 'clay' | 'coffee' | 'pine' | 'ocean' | 'plum';
+  // Keep styling metadata from earlier exports separate from explicit colour choices.
+  gradient?: string;
+  colorHex?: string;
+  pastelBg?: string;
+  pastelText?: string;
+  pastelBorder?: string;
   customImageUrl?: string;
 }
 

@@ -1,13 +1,14 @@
 /**
  * Displays card billing-cycle spending and available limits; manages card selection and add/edit forms through parent callbacks.
  */
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CreditCard as CardIcon,
-  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Check,
   Plus,
-  Edit2,
   Trash2,
   X,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ import { Transaction, CreditCard } from '../types';
 import { formatINR, formatDateLabel, formatMonthYear, getCurrentMonthKey } from '../utils/dateUtils';
 import { getCategoryMeta, getThemedCategoryColor } from '../utils/categories';
 import { CategoryIcon } from './CategoryIcon';
+import { CardFace, cardTones } from './CardFace';
 import { ScreenToolbar } from './ScreenHeaders';
 
 interface Props {
@@ -25,15 +27,6 @@ interface Props {
   onUpdateCreditCards: (cards: CreditCard[]) => void;
 }
 
-const COLOR_PRESETS = [
-  { name: 'Wine Velvet', colorHex: '#59171B', gradient: 'from-[#59171B] via-[#7B2028] to-[var(--brufin-accent-bg-alt)]', pastelBg: 'bg-[var(--brufin-canvas)] text-[var(--brufin-accent-deep)] border-[var(--brufin-line)]', pastelText: 'text-[var(--brufin-accent-deep)]', pastelBorder: 'border-[var(--brufin-line)]' },
-  { name: 'Peach Blush', colorHex: '#FED7B8', gradient: 'from-[var(--brufin-accent-soft)] via-[#F8C197] to-[#59171B]', pastelBg: 'bg-[var(--brufin-accent-soft)] text-[var(--brufin-accent-deep)] border-[var(--brufin-accent-deep)]', pastelText: 'text-[var(--brufin-accent-deep)]', pastelBorder: 'border-[var(--brufin-accent-deep)]' },
-  { name: 'Espresso Mocha', colorHex: '#1F1C19', gradient: 'from-[#2E2822] via-[#1F1C19] to-[#141210]', pastelBg: 'bg-[#2E2822] text-[#FED7B8] border-[#38322B]', pastelText: 'text-[#FED7B8]', pastelBorder: 'border-[#38322B]' },
-  { name: 'Honey Gold', colorHex: '#B87B2E', gradient: 'from-[#B87B2E] via-[#D49544] to-[#26211C]', pastelBg: 'bg-[var(--brufin-warm-soft)] text-[var(--brufin-warm-ink)] border-[var(--brufin-warm-border)]', pastelText: 'text-[var(--brufin-warm-ink)]', pastelBorder: 'border-[var(--brufin-gold)]' },
-  { name: 'Amber Roast', colorHex: '#D97706', gradient: 'from-amber-600 via-yellow-700 to-amber-950', pastelBg: 'bg-amber-50 text-amber-950 border-amber-200/80', pastelText: 'text-amber-900', pastelBorder: 'border-amber-300' },
-  { name: 'Hazelnut', colorHex: '#7D5A40', gradient: 'from-[#7D5A40] via-[#5C3E29] to-[#141210]', pastelBg: 'bg-[#F8F1EB] text-[#5C3E29] border-[#D9C6B8]', pastelText: 'text-[#5C3E29]', pastelBorder: 'border-[#7D5A40]' },
-];
-
 const CreditCardsViewComponent: React.FC<Props> = ({
   creditCards,
   transactions,
@@ -42,8 +35,6 @@ const CreditCardsViewComponent: React.FC<Props> = ({
   onUpdateCreditCards,
 }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [isCardPickerOpen, setIsCardPickerOpen] = useState(false);
-  const cardPickerRef = useRef<HTMLDivElement>(null);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -52,8 +43,8 @@ const CreditCardsViewComponent: React.FC<Props> = ({
   const [formShortName, setFormShortName] = useState('');
   const [formLast4, setFormLast4] = useState('');
   const [formLimit, setFormLimit] = useState('');
+  const [cardTone, setCardTone] = useState<CreditCard['cardTone']>('theme');
   const [formStatementDay, setFormStatementDay] = useState('20');
-  const [selectedColor, setSelectedColor] = useState(COLOR_PRESETS[0]);
 
   // Touch swipe handling
   const touchStartX = useRef<number | null>(null);
@@ -111,22 +102,6 @@ const CreditCardsViewComponent: React.FC<Props> = ({
   const safeIndex = cardStats.length > 0 ? Math.min(currentIndex, cardStats.length - 1) : 0;
   const activeCard = cardStats[safeIndex];
 
-  useEffect(() => {
-    if (!isCardPickerOpen) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!cardPickerRef.current?.contains(event.target as Node)) setIsCardPickerOpen(false);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsCardPickerOpen(false);
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isCardPickerOpen]);
-
   const handlePrev = () => {
     if (cardStats.length === 0) return;
     setCurrentIndex((prev) => (prev > 0 ? prev - 1 : cardStats.length - 1));
@@ -161,24 +136,23 @@ const CreditCardsViewComponent: React.FC<Props> = ({
 
   const handleOpenAdd = () => {
     setEditingCard(null);
+    setCardTone('theme');
     setFormBank('');
     setFormShortName('');
     setFormLast4('');
     setFormLimit('');
     setFormStatementDay('20');
-    setSelectedColor(COLOR_PRESETS[0]);
     setIsModalOpen(true);
   };
 
   const handleOpenEdit = (card: CreditCard) => {
     setEditingCard(card);
+    setCardTone(cardTones.find(t => t.id === card.cardTone)?.id ?? 'theme');
     setFormBank(card.bank);
     setFormShortName(card.shortName);
     setFormLast4(card.last4);
     setFormLimit(card.limit ? card.limit.toString() : '');
     setFormStatementDay(card.statementDay ? card.statementDay.toString() : '20');
-    const matchedColor = COLOR_PRESETS.find(c => c.colorHex === card.colorHex) || COLOR_PRESETS[0];
-    setSelectedColor(matchedColor);
     setIsModalOpen(true);
   };
 
@@ -197,7 +171,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
     e.preventDefault();
     const shortNameClean = formShortName.trim();
     const bankClean = formBank.trim() || 'Bank';
-    const limitNum = parseFloat(formLimit) || 100000;
+    const limitNum = Number(formLimit);
     const stmtDayNum = parseInt(formStatementDay) || 20;
     const last4Clean = formLast4.trim().replace(/\D/g, '').slice(-4) || '0000';
 
@@ -214,11 +188,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
               last4: last4Clean,
               limit: limitNum,
               statementDay: stmtDayNum,
-              colorHex: selectedColor.colorHex,
-              gradient: selectedColor.gradient,
-              pastelBg: selectedColor.pastelBg,
-              pastelText: selectedColor.pastelText,
-              pastelBorder: selectedColor.pastelBorder,
+              cardTone,
             }
           : c
       );
@@ -232,11 +202,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
         last4: last4Clean,
         limit: limitNum,
         statementDay: stmtDayNum,
-        colorHex: selectedColor.colorHex,
-        gradient: selectedColor.gradient,
-        pastelBg: selectedColor.pastelBg,
-        pastelText: selectedColor.pastelText,
-        pastelBorder: selectedColor.pastelBorder,
+        cardTone,
       };
       const updated = [...creditCards, newCard];
       onUpdateCreditCards(updated);
@@ -256,11 +222,11 @@ const CreditCardsViewComponent: React.FC<Props> = ({
         title="Credit Cards"
         subtitle={
           <>
-            Total Spend:{' '}
+            Cycle spending across cards{' '}
             <strong className="font-bold text-slate-800 dark:text-[var(--brufin-on-dark)]">
               {formatINR(totalSpentAcrossAll)}
             </strong>{' '}
-            ({selectedMonth === 'All' ? 'All Time' : formatMonthYear(selectedMonth)})
+            ({selectedMonth === 'All' ? 'Latest statements' : formatMonthYear(selectedMonth)})
           </>
         }
         meta={cardStats.length > 0 ? `${safeIndex + 1} / ${cardStats.length}` : undefined}
@@ -292,164 +258,30 @@ const CreditCardsViewComponent: React.FC<Props> = ({
           </button>
         </div>
       ) : (
-        /* 3. Single Swipable Card with Outline */
         activeCard && (
-          <div className="space-y-3">
+          <section aria-label="Card details" className="space-y-3">
             {cardStats.length > 1 && (
-              <div ref={cardPickerRef} className="relative z-20">
-                <button
-                  type="button"
-                  aria-haspopup="listbox"
-                  aria-expanded={isCardPickerOpen}
-                  onClick={() => setIsCardPickerOpen((open) => !open)}
-                  className="w-full min-h-12 px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3 bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm hover:border-[var(--brufin-accent-border)]/60 dark:hover:border-[var(--brufin-accent-border)]/60 transition-colors"
-                >
-                  <span className="min-w-0 flex items-center gap-3 text-left">
-                    <span className="w-8 h-8 rounded-xl flex items-center justify-center bg-[var(--brufin-warm-soft)] dark:bg-[var(--brufin-accent-bg)]/15 text-[var(--brufin-warm-ink)] dark:text-[var(--brufin-warm-ink)] shrink-0">
-                      <CardIcon className="w-4 h-4" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-xs font-bold text-slate-800 dark:text-[var(--brufin-on-dark)] break-words">{activeCard.shortName}</span>
-                      <span className="block text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)] break-words">{activeCard.bank} ···· {activeCard.last4}</span>
-                    </span>
-                  </span>
-                  <ChevronDown className={`w-4 h-4 text-slate-500 dark:text-[var(--brufin-muted-on-dark)] shrink-0 transition-transform duration-200 ${isCardPickerOpen ? 'rotate-180' : ''}`} />
-                </button>
-
-                {isCardPickerOpen && (
-                  <div
-                    role="listbox"
-                    aria-label="Choose a credit card"
-                    className="absolute left-0 right-0 top-full mt-2 p-1.5 rounded-2xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-xl shadow-slate-900/10 dark:shadow-black/30 animate-fadeIn"
-                  >
-                    {cardStats.map((card, index) => {
-                      const isSelected = card.id === activeCard.id;
-                      return (
-                        <button
-                          key={card.id}
-                          type="button"
-                          role="option"
-                          aria-selected={isSelected}
-                          onClick={() => {
-                            setCurrentIndex(index);
-                            setIsCardPickerOpen(false);
-                          }}
-                          className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${
-                            isSelected
-                              ? 'bg-[var(--brufin-warm-soft)] dark:bg-[var(--brufin-accent-bg)]/15'
-                              : 'hover:bg-slate-50 dark:hover:bg-[var(--brufin-surface-alt)]'
-                          }`}
-                        >
-                          <span className="min-w-0">
-                            <span className={`block text-xs font-bold break-words ${isSelected ? 'text-[var(--brufin-warm-ink)] dark:text-[var(--brufin-warm-ink)]' : 'text-slate-800 dark:text-[var(--brufin-on-dark)]'}`}>
-                              {card.shortName}
-                            </span>
-                            <span className="block text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)] break-words">{card.bank} ···· {card.last4}</span>
-                          </span>
-                          {isSelected && <span className="w-2 h-2 rounded-full bg-[var(--brufin-accent-bg)] shrink-0" aria-hidden="true" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+              <div className="flex items-center gap-2">
+                <button type="button" aria-label="Previous card" onClick={handlePrev} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[var(--brufin-line)] hover:bg-[var(--brufin-surface-alt)]"><ChevronLeft size={18} /></button>
+                <select aria-label="Choose a credit card" className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-surface)] px-3 text-sm font-semibold"
+                  value={safeIndex} onChange={e => setCurrentIndex(Number(e.target.value))}>
+                  {cardStats.map((card, index) => <option key={card.id} value={index}>{card.shortName} · {card.last4}</option>)}
+                </select>
+                <button type="button" aria-label="Next card" onClick={handleNext} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[var(--brufin-line)] hover:bg-[var(--brufin-surface-alt)]"><ChevronRight size={18} /></button>
               </div>
             )}
-            <div
-              onTouchStart={handleTouchStart}
-              onTouchMove={handleTouchMove}
-              onTouchEnd={handleTouchEnd}
-              className="relative w-full rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] p-6 shadow-md dark:shadow-2xl transition-all duration-300 backdrop-blur-md select-none"
-            >
-              {/* Top row: Name, Statement cycle & Actions */}
-              <div className="flex items-center justify-between mb-6">
-                <div>
-                  <span className="text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-widest block">
-                    {activeCard.bank}
-                  </span>
-                  <h3 className="text-base font-extrabold text-slate-900 dark:text-[var(--brufin-on-dark)] tracking-tight">
-                    {activeCard.shortName}
-                  </h3>
-                </div>
-
-                <div className="flex items-center space-x-1.5">
-                  <span className="text-xs font-semibold text-slate-700 dark:text-[var(--brufin-accent-ink)] bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface-alt)] px-2.5 py-1 rounded-full border border-[var(--brufin-line)] dark:border-[var(--brufin-line)]">
-                    Stmt: {activeCard.statementDay}th
-                  </span>
-                  <button
-                    onClick={() => handleOpenEdit(activeCard)}
-                    className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-[var(--brufin-hover-dark)] text-slate-400 hover:text-slate-700 dark:hover:text-[var(--brufin-on-dark)] transition-colors"
-                    title="Edit Card"
-                  >
-                    <Edit2 className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={() => handleDeleteCard(activeCard)}
-                    className="p-1.5 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-400 hover:text-rose-500 transition-colors"
-                    title="Remove Card"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Middle: Spent prominent number */}
-              <div className="space-y-1 mb-6">
-                <span className="text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider block">
-                  Spent this cycle
-                </span>
-                <span className="block text-xs text-slate-400 dark:text-[var(--brufin-muted-on-dark)]">{formatDateLabel(activeCard.cycleStart)} – {formatDateLabel(activeCard.cycleEnd)}</span>
-                <div className="flex items-baseline space-x-2">
-                  <span className="text-3xl font-black text-slate-900 dark:text-[var(--brufin-on-dark)] tracking-tight">
-                    {formatINR(activeCard.spent)}
-                  </span>
-                  <span className="text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)] font-medium">
-                    / {formatINR(activeCard.limit)} limit
-                  </span>
-                </div>
-              </div>
-
-              {/* Hairline Utilization Bar */}
-              <div className="space-y-1.5 mb-5">
-                <div className="flex justify-between text-xs font-semibold">
-                  <span className="text-[var(--brufin-warm-ink)] dark:text-[var(--brufin-warm-ink)]">
-                    {formatINR(activeCard.remaining)} Available
-                  </span>
-                  <span className="text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
-                    {activeCard.utilization.toFixed(1)}% used
-                  </span>
-                </div>
-                <div className="w-full h-1.5 bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface-alt)] rounded-full overflow-hidden border border-[var(--brufin-line)] dark:border-[var(--brufin-line)]">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      activeCard.utilization > 70
-                        ? 'bg-rose-500'
-                        : activeCard.utilization > 30
-                        ? 'bg-[#4A3B28]'
-                        : 'bg-[var(--brufin-gold)] dark:bg-[var(--brufin-accent-active)]'
-                    }`}
-                    style={{ width: `${Math.min(100, activeCard.utilization)}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Bottom: Card number mask */}
-              <div className="flex justify-between items-center pt-2 border-t border-[var(--brufin-line)] dark:border-[var(--brufin-line)] text-xs font-mono text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
-                <span>•••• •••• •••• {activeCard.last4}</span>
-                <span className="text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider font-sans">
-                  {activeCard.expenses.length} transaction{activeCard.expenses.length !== 1 ? 's' : ''}
-                </span>
-              </div>
-
+            <div onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} className="touch-pan-y select-none">
+              <CardFace card={activeCard} onEdit={() => handleOpenEdit(activeCard)} onDelete={() => handleDeleteCard(activeCard)} />
             </div>
-          </div>
+          </section>
         )
       )}
 
       {/* 4. Filtered Transactions for this single active card */}
       {activeCard && (
         <div className="p-5 rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <h4 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="min-w-0 break-words text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">
               {activeCard.shortName} Expenses
             </h4>
             <span className="text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
@@ -459,7 +291,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
 
           {activeCard.expenses.length === 0 ? (
             <div className="border-t border-[var(--brufin-line)] py-8 text-center text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
-              No transactions recorded for this card in {selectedMonth === 'All' ? 'the log' : formatMonthYear(selectedMonth)}.
+              No expenses recorded for this billing cycle.
             </div>
           ) : (
             <div className="divide-y divide-[var(--brufin-line)] border-t border-[var(--brufin-line)]">
@@ -505,26 +337,26 @@ const CreditCardsViewComponent: React.FC<Props> = ({
             className="w-full max-w-md max-h-[88vh] overflow-y-auto my-auto bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-3xl shadow-2xl p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] pb-3">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] pb-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-[var(--brufin-on-dark)]">
                   {editingCard ? 'Edit Credit Card' : 'Add Credit Card'}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
-                  Card will automatically be added to expenses payment options
+                  Available as a payment method for expenses.
                 </p>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-[var(--brufin-on-dark)]">
+              <button aria-label="Close card editor" onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-[var(--brufin-on-dark)]">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleSaveCard} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
-                  Card Nickname / Display Label <span className="text-rose-500">*</span>
+                <label htmlFor="formShortName" className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
+                  Card nickname <span className="text-rose-700 dark:text-rose-300">*</span>
                 </label>
-                <input
+                <input id="formShortName"
                   type="text"
                   placeholder="e.g. HDFC Millennia, SBI Cashback, Amex Gold"
                   value={formShortName}
@@ -535,10 +367,10 @@ const CreditCardsViewComponent: React.FC<Props> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
+                <label htmlFor="formBank" className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
                   Bank / Issuer
                 </label>
-                <input
+                <input id="formBank"
                   type="text"
                   placeholder="e.g. HDFC Bank, SBI Card, ICICI, Axis"
                   value={formBank}
@@ -547,12 +379,12 @@ const CreditCardsViewComponent: React.FC<Props> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 items-end gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
-                    Credit Limit (₹) <span className="text-rose-500">*</span>
+                  <label htmlFor="formLimit" className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
+                    Credit Limit (₹) <span className="text-rose-700 dark:text-rose-300">*</span>
                   </label>
-                  <input
+                  <input id="formLimit" min="0.01" step="0.01"
                     type="number"
                     placeholder="e.g. 150000"
                     value={formLimit}
@@ -563,10 +395,10 @@ const CreditCardsViewComponent: React.FC<Props> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
-                    Statement Day (1-31)
+                  <label htmlFor="formStatementDay" className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
+                    Statement day
                   </label>
-                  <input
+                  <input id="formStatementDay"
                     type="number"
                     min="1"
                     max="31"
@@ -579,10 +411,10 @@ const CreditCardsViewComponent: React.FC<Props> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
+                <label htmlFor="formLast4" className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
                   Last 4 Digits
                 </label>
-                <input
+                <input id="formLast4" inputMode="numeric" pattern="[0-9]{4}"
                   type="text"
                   maxLength={4}
                   placeholder="e.g. 4521"
@@ -592,6 +424,19 @@ const CreditCardsViewComponent: React.FC<Props> = ({
                 />
               </div>
 
+              <fieldset>
+                <legend className="text-xs font-semibold">Outline colour · {cardTones.find(t => t.id === cardTone)?.label}</legend>
+                <div className="mt-2 grid grid-cols-6 gap-1.5">
+                  {cardTones.map(tone => (
+                    <button key={tone.id} type="button" title={tone.label} aria-label={tone.label}
+                      aria-pressed={cardTone === tone.id} onClick={() => setCardTone(tone.id)}
+                      className={`${tone.style} grid h-10 min-w-0 place-items-center rounded-xl border-2 border-current`}>
+                      {cardTone === tone.id ? <Check size={19} /> : <CardIcon size={17} />}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+
               <div className="pt-2 flex justify-between">
                 {editingCard && (
                   <button
@@ -600,7 +445,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
                       handleDeleteCard(editingCard);
                       setIsModalOpen(false);
                     }}
-                    className="text-rose-500 hover:text-rose-600 text-xs flex items-center gap-1"
+                    className="text-rose-700 dark:text-rose-300 hover:underline text-xs flex items-center gap-1"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Delete Card</span>

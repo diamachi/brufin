@@ -1,5 +1,5 @@
 /**
- * Groups investment, loan, and return-calculator sections behind the investment page navigation.
+ * Groups portfolio holdings, growth estimates and loan planning.
  */
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -14,15 +14,21 @@ import {
   Trash2,
   X,
   Banknote,
-  Calculator,
 } from 'lucide-react';
 import { InvestmentItem, InvestmentType, LoanItem } from '../types';
 import { formatINR, getTodayDateString } from '../utils/dateUtils';
 import { LoansView } from './LoansView';
-import { MFReturnsCalculator } from './MFReturnsCalculator';
-import { ScreenSummaryHeader } from './ScreenHeaders';
+import { Change, PortfolioOverview } from './PortfolioOverview';
+import { holdingValue } from '../utils/portfolio';
 
-export type InvestSubTab = 'investments' | 'loans' | 'calculator';
+export type InvestSubTab = 'investments' | 'loans';
+
+const groups = [
+  ['mutual_fund', 'Mutual funds', 'Add Fund', PieChart],
+  ['fd', 'Fixed deposits', 'Add FD', Landmark],
+  ['pf', 'Provident funds', 'Add PF', ShieldCheck],
+  ['stock', 'Stocks', 'Add Stock', Building],
+] as const;
 
 interface Props {
   investments: InvestmentItem[];
@@ -48,17 +54,9 @@ const InvestmentsViewComponent: React.FC<Props> = ({
   const [formName, setFormName] = useState('');
   const [formInstitution, setFormInstitution] = useState('');
   const [formInvested, setFormInvested] = useState('');
+  const [formCurrent, setFormCurrent] = useState('');
   const [formRate, setFormRate] = useState('');
   const [formMaturity, setFormMaturity] = useState('');
-
-  // Aggregate portfolio by type
-  const mutualFunds = investments.filter((i) => i.type === 'mutual_fund');
-  const fds = investments.filter((i) => i.type === 'fd');
-  const pfs = investments.filter((i) => i.type === 'pf');
-  const stocks = investments.filter((i) => i.type === 'stock');
-
-  const assetClasses = new Set(investments.map(item => item.type)).size;
-  const totalPortfolioInvested = investments.reduce((sum, i) => sum + i.investedAmount, 0);
 
   // Handlers for manual investment updates
   const handleOpenAddModal = (type: InvestmentType) => {
@@ -67,6 +65,7 @@ const InvestmentsViewComponent: React.FC<Props> = ({
     setFormName('');
     setFormInstitution('');
     setFormInvested('');
+    setFormCurrent('');
     setFormRate(type === 'fd' ? '7.1' : type === 'pf' ? '8.25' : '');
     setFormMaturity('');
     setIsModalOpen(true);
@@ -78,7 +77,8 @@ const InvestmentsViewComponent: React.FC<Props> = ({
     setFormName(item.name);
     setFormInstitution(item.institution || '');
     setFormInvested(item.investedAmount.toString());
-    setFormRate(item.interestRate ? item.interestRate.toString() : '');
+    setFormCurrent(holdingValue(item).toString());
+    setFormRate(item.interestRate?.toString() ?? '');
     setFormMaturity(item.maturityDate || '');
     setIsModalOpen(true);
   };
@@ -86,7 +86,8 @@ const InvestmentsViewComponent: React.FC<Props> = ({
   const handleSaveInvestment = (e: React.FormEvent) => {
     e.preventDefault();
     const invNum = parseFloat(formInvested) || 0;
-    const rateNum = parseFloat(formRate) || undefined;
+    const currentValue = formCurrent === '' ? invNum : Number(formCurrent);
+    const rateNum = formRate === '' ? undefined : Number(formRate);
 
     if (!formName.trim()) return;
 
@@ -98,7 +99,7 @@ const InvestmentsViewComponent: React.FC<Props> = ({
               name: formName.trim(),
               institution: formInstitution.trim(),
               investedAmount: invNum,
-              currentValue: invNum,
+              currentValue,
               interestRate: rateNum,
               maturityDate: formMaturity || undefined,
               lastUpdated: getTodayDateString(),
@@ -113,7 +114,7 @@ const InvestmentsViewComponent: React.FC<Props> = ({
         name: formName.trim(),
         institution: formInstitution.trim(),
         investedAmount: invNum,
-        currentValue: invNum,
+        currentValue,
         interestRate: rateNum,
         maturityDate: formMaturity || undefined,
         lastUpdated: getTodayDateString(),
@@ -136,7 +137,6 @@ const InvestmentsViewComponent: React.FC<Props> = ({
         {([
           ['investments', 'Investments', TrendingUp],
           ['loans', 'Loans / EMI', Banknote],
-          ['calculator', 'Returns', Calculator],
         ] as const).map(([id, label, Icon]) => (
           <button
             key={id}
@@ -151,195 +151,47 @@ const InvestmentsViewComponent: React.FC<Props> = ({
         ))}
       </div>
 
-      {/* Sub-Tab 1: Investments Portfolio & Asset Breakdown */}
-      {activeSubTab === 'investments' && (
-        <div className="space-y-6 animate-fadeIn">
-          {/* 1. Net Worth Portfolio Overview Banner */}
-          <ScreenSummaryHeader
-            icon={TrendingUp}
-            eyebrow="Portfolio Overview"
-            value={formatINR(totalPortfolioInvested)}
-            tone="accent"
-            description={`Total invested capital across ${investments.length} active holding${investments.length === 1 ? '' : 's'} in ${assetClasses} asset class${assetClasses === 1 ? '' : 'es'}`}
-          />
-
-          {/* 2. Asset Class Breakdown Cards */}
-          <div className="space-y-4">
-            {/* MUTUAL FUNDS SECTION */}
-            <div className="p-4 sm:p-5 rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <PieChart className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] tracking-tight">Mutual Funds</h3>
-                    <p className="text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">{mutualFunds.length} active holdings</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => handleOpenAddModal('mutual_fund')}
-                  className="text-xs text-[var(--brufin-accent-ink)] hover:opacity-80 font-bold flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Fund</span>
+      <div hidden={activeSubTab !== 'investments'} className="space-y-4">
+        <PortfolioOverview investments={investments} />
+        {groups.map(([type, title, action, Icon]) => {
+          const items = investments.filter(item => item.type === type);
+          return (
+            <section key={type} className="rounded-3xl border border-[var(--brufin-line)] bg-[var(--brufin-surface)] px-4 py-2 shadow-sm sm:px-5">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 py-1">
+                <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-[var(--brufin-on-dark)]">
+                  <Icon size={18} className="text-[var(--brufin-accent-ink)]" />{title}
+                </h3>
+                <button type="button" onClick={() => handleOpenAddModal(type)}
+                  className="flex min-h-10 items-center gap-1 text-xs font-bold text-[var(--brufin-accent-ink)]">
+                  <Plus size={15} />{action}
                 </button>
               </div>
-
-              <div className="divide-y divide-slate-100 dark:divide-[var(--brufin-line)]">
-                {mutualFunds.map((fund) => (
-                  <div key={fund.id} className="flex items-start justify-between gap-3 rounded-xl px-1 py-3 transition-colors hover:bg-slate-50/70 dark:hover:bg-[var(--brufin-hover-dark)]/30 sm:items-center">
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 break-words text-sm font-bold leading-snug text-slate-900 dark:text-[var(--brufin-on-dark)]">{fund.name}</p>
-                      <p className="mt-0.5 break-words text-xs leading-snug text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
-                        {fund.institution || 'Mutual Fund'}
-                      </p>
+              {items.map(item => {
+                const value = holdingValue(item);
+                const details = [item.institution, item.interestRate != null && `${item.interestRate}% p.a.`,
+                  item.maturityDate && `Due ${item.maturityDate}`].filter(Boolean).join(' · ');
+                return (
+                  <div key={item.id} className="grid grid-cols-[1fr_auto] items-center gap-2 border-t border-[var(--brufin-line)] py-3 text-xs text-slate-600 dark:text-[var(--brufin-muted-on-dark)] sm:grid-cols-[1fr_auto_auto] sm:gap-4">
+                    <div className="min-w-0 break-words">
+                      <p className="text-sm font-bold text-slate-900 dark:text-[var(--brufin-on-dark)]">{item.name}</p>
+                      {details && <p className="mt-1">{details}</p>}
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="shrink-0 whitespace-nowrap text-xs font-black text-slate-900 dark:text-[var(--brufin-on-dark)]">
-                        {formatINR(fund.investedAmount)}
-                      </span>
-                      <button aria-label={`Edit ${fund.name}`} onClick={() => handleOpenEditModal(fund)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-600 dark:text-[var(--brufin-muted-on-dark)] transition-colors hover:bg-slate-100 hover:text-[var(--brufin-accent-ink)] dark:hover:bg-[var(--brufin-hover-dark)] cursor-pointer">
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    <dl className="col-span-2 grid grid-cols-3 gap-2 break-words tabular-nums sm:col-span-1 sm:w-[21rem] sm:text-right">
+                      <div><dt>Invested</dt><dd className="mt-1 font-semibold">{formatINR(item.investedAmount)}</dd></div>
+                      <div><dt>Current</dt><dd className="mt-1 font-bold text-slate-900 dark:text-[var(--brufin-on-dark)]">{formatINR(value)}</dd></div>
+                      <div><dt>Gain / loss</dt><dd className="mt-1 font-semibold"><Change amount={Math.round((value - item.investedAmount) * 100) / 100} /></dd></div>
+                    </dl>
+                    <button aria-label={`Edit ${item.name}`} onClick={() => handleOpenEditModal(item)}
+                      className="col-start-2 row-start-1 grid h-10 w-10 place-items-center rounded-xl hover:bg-[var(--brufin-surface-alt)] sm:col-start-3">
+                      <Edit2 size={16} />
+                    </button>
                   </div>
-                ))}
-              </div>
-            </div>
-
-            {/* FIXED DEPOSITS SECTION */}
-            <div className="p-4 sm:p-5 rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <Landmark className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] tracking-tight">Fixed Deposits (FDs)</h3>
-                    <p className="text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">{fds.length} active deposits</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => handleOpenAddModal('fd')}
-                  className="text-xs text-[var(--brufin-accent-ink)] hover:opacity-80 font-bold flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add FD</span>
-                </button>
-              </div>
-
-              <div className="divide-y divide-slate-100 dark:divide-[var(--brufin-line)]">
-                {fds.map((fd) => (
-                  <div key={fd.id} className="flex items-start justify-between gap-3 rounded-xl px-1 py-3 transition-colors hover:bg-slate-50/70 dark:hover:bg-[var(--brufin-hover-dark)]/30 sm:items-center">
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 break-words text-sm font-bold leading-snug text-slate-900 dark:text-[var(--brufin-on-dark)]">{fd.name}</p>
-                      <p className="mt-0.5 break-words text-xs leading-snug text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
-                        {fd.interestRate ? `${fd.interestRate}% p.a.` : 'Fixed Deposit'} {fd.maturityDate && `• Due ${fd.maturityDate}`}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="shrink-0 whitespace-nowrap text-xs font-black text-slate-900 dark:text-[var(--brufin-on-dark)]">
-                        {formatINR(fd.investedAmount)}
-                      </span>
-                      <button aria-label={`Edit ${fd.name}`} onClick={() => handleOpenEditModal(fd)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-600 dark:text-[var(--brufin-muted-on-dark)] transition-colors hover:bg-slate-100 hover:text-[var(--brufin-accent-ink)] dark:hover:bg-[var(--brufin-hover-dark)] cursor-pointer">
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* PROVIDENT FUND (PF / EPF / PPF) */}
-            <div className="p-4 sm:p-5 rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <ShieldCheck className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] tracking-tight">Provident Fund (EPF / PPF)</h3>
-                    <p className="text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">Govt guaranteed retirement corpus</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => handleOpenAddModal('pf')}
-                  className="text-xs text-[var(--brufin-accent-ink)] hover:opacity-80 font-bold flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Update PF</span>
-                </button>
-              </div>
-
-              <div className="divide-y divide-slate-100 dark:divide-[var(--brufin-line)]">
-                {pfs.map((pf) => (
-                  <div key={pf.id} className="flex items-start justify-between gap-3 rounded-xl px-1 py-3 transition-colors hover:bg-slate-50/70 dark:hover:bg-[var(--brufin-hover-dark)]/30 sm:items-center">
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 break-words text-sm font-bold leading-snug text-slate-900 dark:text-[var(--brufin-on-dark)]">{pf.name}</p>
-                      <p className="mt-0.5 break-words text-xs leading-snug text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
-                        {pf.interestRate || 8.25}% p.a. {pf.institution && `• ${pf.institution}`}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="shrink-0 whitespace-nowrap text-xs font-black text-[var(--brufin-accent-deep)] dark:text-[var(--brufin-accent-ink)]">
-                        {formatINR(pf.investedAmount)}
-                      </span>
-                      <button aria-label={`Edit ${pf.name}`} onClick={() => handleOpenEditModal(pf)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-600 dark:text-[var(--brufin-muted-on-dark)] transition-colors hover:bg-slate-100 hover:text-[var(--brufin-accent-ink)] dark:hover:bg-[var(--brufin-hover-dark)] cursor-pointer">
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* STOCKS SECTION */}
-            <div className="p-4 sm:p-5 rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <Building className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] tracking-tight">Direct Stocks & Equity</h3>
-                    <p className="text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">Currently ₹0 • Ready for future investments</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => handleOpenAddModal('stock')}
-                  className="text-xs text-[var(--brufin-accent-ink)] hover:opacity-80 font-bold flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Stock</span>
-                </button>
-              </div>
-
-              {stocks.length === 0 ? (
-                <div className="space-y-1.5 border-t border-[var(--brufin-line)] py-5 text-center">
-                  <p className="text-xs text-slate-700 dark:text-[var(--brufin-accent-ink)] font-medium">No direct stock holdings yet</p>
-                  <p className="text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
-                    Total Stock Value: ₹0. When you purchase equities, tap "Add Stock" to track your portfolio.
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y divide-slate-100 dark:divide-[var(--brufin-line)]">
-                  {stocks.map((stock) => (
-                    <div key={stock.id} className="flex items-start justify-between gap-3 rounded-xl px-1 py-3 transition-colors hover:bg-slate-50/70 dark:hover:bg-[var(--brufin-hover-dark)]/30 sm:items-center">
-                      <div className="min-w-0 flex-1">
-                        <p className="line-clamp-2 break-words text-sm font-bold leading-snug text-slate-900 dark:text-[var(--brufin-on-dark)]">{stock.name}</p>
-                        <p className="mt-0.5 break-words text-xs leading-snug text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
-                          {stock.institution || 'Direct Equity'}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className="shrink-0 whitespace-nowrap text-xs font-black text-slate-900 dark:text-[var(--brufin-on-dark)]">
-                          {formatINR(stock.investedAmount)}
-                        </span>
-                        <button aria-label={`Edit ${stock.name}`} onClick={() => handleOpenEditModal(stock)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-600 dark:text-[var(--brufin-muted-on-dark)] transition-colors hover:bg-slate-100 hover:text-[var(--brufin-accent-ink)] dark:hover:bg-[var(--brufin-hover-dark)] cursor-pointer">
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-    </div>
-  )}
+                );
+              })}
+            </section>
+          );
+        })}
+      </div>
 
       {/* Sub-Tab 2: Loans & EMI Payoff Tracker */}
       {activeSubTab === 'loans' && (
@@ -347,18 +199,6 @@ const InvestmentsViewComponent: React.FC<Props> = ({
           <LoansView
             loans={loans}
             onUpdateLoans={onUpdateLoans}
-          />
-        </div>
-      )}
-
-      {/* Sub-Tab 3: Mutual Fund Compounding Returns Calculator */}
-      {activeSubTab === 'calculator' && (
-        <div className="animate-fadeIn">
-          <MFReturnsCalculator
-            onInvestNow={() => {
-              setActiveSubTab('investments');
-              handleOpenAddModal('mutual_fund');
-            }}
           />
         </div>
       )}
@@ -371,17 +211,17 @@ const InvestmentsViewComponent: React.FC<Props> = ({
               <h3 className="text-sm font-bold text-slate-900 dark:text-[var(--brufin-on-dark)]">
                 {editingItem ? 'Edit Investment' : `Add ${formType.replace('_', ' ').toUpperCase()}`}
               </h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-[var(--brufin-on-dark)]">
+              <button aria-label="Close investment editor" onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-[var(--brufin-on-dark)]">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleSaveInvestment} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
+                <label htmlFor="formName" className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
                   Name / Scheme
                 </label>
-                <input
+                <input id="formName"
                   type="text"
                   placeholder="e.g. Parag Parikh Flexi Cap, HDFC Bank FD..."
                   value={formName}
@@ -391,12 +231,12 @@ const InvestmentsViewComponent: React.FC<Props> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 items-end gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
-                    Invested Amount (₹) <span className="text-rose-500">*</span>
+                  <label htmlFor="formInvested" className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
+                    Invested (₹)
                   </label>
-                  <input
+                  <input id="formInvested" min="0" step="0.01"
                     type="number"
                     value={formInvested}
                     onChange={(e) => setFormInvested(e.target.value)}
@@ -406,26 +246,35 @@ const InvestmentsViewComponent: React.FC<Props> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
-                    Platform / Institution
+                  <label htmlFor="holding-value" className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
+                    Current value (₹)
                   </label>
-                  <input
-                    type="text"
-                    value={formInstitution}
-                    onChange={(e) => setFormInstitution(e.target.value)}
-                    placeholder="e.g. Groww, Zerodha, HDFC"
-                    className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-[var(--brufin-on-dark)]"
-                  />
+                  <input id="holding-value" type="number" min="0" step="0.01" value={formCurrent}
+                    onChange={e => setFormCurrent(e.target.value)} placeholder="Same as invested"
+                    className="w-full rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] px-3 py-2 text-sm font-bold text-slate-900 dark:text-[var(--brufin-on-dark)]" />
                 </div>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-[var(--brufin-muted-on-dark)]">A blank current value uses the invested amount. Enter 0 to record a zero balance.</p>
+              <div>
+                <label htmlFor="formInstitution" className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
+                  Platform / Institution
+                </label>
+                <input id="formInstitution"
+                  type="text"
+                  value={formInstitution}
+                  onChange={(e) => setFormInstitution(e.target.value)}
+                  placeholder="e.g. Groww, Zerodha, HDFC"
+                  className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-[var(--brufin-on-dark)]"
+                />
               </div>
 
               {(formType === 'fd' || formType === 'pf') && (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 items-end gap-2">
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
+                    <label htmlFor="formRate" className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
                       Interest Rate (% p.a.)
                     </label>
-                    <input
+                    <input id="formRate"
                       type="number"
                       step="0.05"
                       value={formRate}
@@ -435,10 +284,10 @@ const InvestmentsViewComponent: React.FC<Props> = ({
                   </div>
                   {formType === 'fd' && (
                     <div>
-                      <label className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
+                      <label htmlFor="formMaturity" className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
                         Maturity Date
                       </label>
-                      <input
+                      <input id="formMaturity"
                         type="date"
                         value={formMaturity}
                         onChange={(e) => setFormMaturity(e.target.value)}
@@ -449,7 +298,7 @@ const InvestmentsViewComponent: React.FC<Props> = ({
                 </div>
               )}
 
-              <div className="pt-2 flex justify-between">
+              <div className="pt-2 flex flex-wrap justify-between gap-y-2">
                 {editingItem && (
                   <button
                     type="button"
@@ -457,7 +306,7 @@ const InvestmentsViewComponent: React.FC<Props> = ({
                       handleDeleteInvestment(editingItem.id);
                       setIsModalOpen(false);
                     }}
-                    className="text-rose-500 hover:text-rose-600 text-xs flex items-center gap-1"
+                    className="text-rose-700 dark:text-rose-300 hover:underline text-xs flex items-center gap-1"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Delete</span>
