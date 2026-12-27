@@ -2,6 +2,7 @@
  * Application coordinator: owns finance state, navigation, imports, and persistence callbacks. Screens receive data and actions through props; storage and sync stay in the utility layer.
  */
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { getLocalDatabaseData } from './utils/localDatabase';
 import { validateData } from './utils/validateData';
 import { Transaction, RecurringPayment, ViewTab } from './types';
 import {
@@ -35,6 +36,8 @@ import {
   isDiagnosticsEnabled,
   setDiagnosticsEnabled,
 } from './utils/storage';
+import { useWebUpdate } from './hooks/useWebUpdate';
+import { UpdateBanner, WhatsNew, UpdateCheck } from './components/WebUpdates';
 import { Navbar } from './components/Navbar';
 import { BottomNav } from './components/BottomNav';
 import { DiagnosticsBar } from './components/DiagnosticsBar';
@@ -88,7 +91,14 @@ export const App: React.FC = () => {
 
 
   // Onboarding & Demo Mode state
-  const [hasOnboarded, setHasOnboarded] = useState<boolean>(() => (browserDemoOnly ? true : hasUserOnboarded()));
+  const [hasOnboarded, setHasOnboarded] = useState<boolean>(() => {
+    if (browserDemoOnly || hasUserOnboarded()) return true;
+    // A missing preference must never send an existing ledger through fresh setup.
+    const data = getLocalDatabaseData();
+    return [data.transactions, data.investments, data.loans, data.creditCards, data.recurringPayments,
+      data.bankAccounts, data.monthlyBalances].some(items => items.length > 0);
+  });
+  const update = useWebUpdate(hasOnboarded);
   const [isDemoMode, setIsDemoMode] = useState<boolean>(() => (browserDemoOnly ? true : isDemoModeActive()));
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [shouldStartTour, setShouldStartTour] = useState<boolean>(() => !browserDemoOnly && hasUserOnboarded() && !hasSeenGuidedTour());
@@ -541,6 +551,7 @@ export const App: React.FC = () => {
       setSelectedMonth(getCurrentMonthKey());
       setIsDemoMode(false);
       showToast('Demo data cleared! Your private database is ready.');
+      setIsSettingsOpen(false);
     }
   };
 
@@ -563,6 +574,7 @@ export const App: React.FC = () => {
     setIncomeCategories(loadIncomeCategories());
     setIsDemoMode(true);
     showToast('Sample demo data loaded successfully!');
+    setIsSettingsOpen(false);
   };
 
   // Permanently delete all personal data
@@ -585,6 +597,7 @@ export const App: React.FC = () => {
     setSelectedMonth(getCurrentMonthKey());
     setIsDemoMode(false);
     showToast('All data has been permanently cleared from this device');
+    setIsSettingsOpen(false);
   };
 
   const handleStartTour = () => {
@@ -649,10 +662,11 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-canvas)] text-slate-800 dark:text-[var(--brufin-on-dark)] flex flex-col justify-between selection:bg-[var(--brufin-accent-soft)] selection:text-[#202322] dark:selection:bg-[var(--brufin-accent-bg)]/30 dark:selection:text-[var(--brufin-accent-ink)] font-sans antialiased transition-colors duration-200">
+      {update.preflight !== null && <UpdateCheck update={update} />}
       {/* Toast Notification */}
       {toast && (
         <div
-          className="fixed left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-[var(--brufin-accent-bg)] text-white text-xs font-semibold shadow-xl border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] backdrop-blur-md animate-fadeIn flex items-center gap-2"
+          className="fixed left-1/2 -translate-x-1/2 z-[150] px-4 py-2 rounded-2xl bg-[var(--brufin-accent-bg)] text-white text-xs font-semibold shadow-xl border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] backdrop-blur-md animate-fadeIn flex items-center gap-2"
           style={{
             top: 'calc(var(--app-safe-top, 0px) + 4.5rem)',
           }}
@@ -723,6 +737,8 @@ export const App: React.FC = () => {
             />
           )}
         </Navbar>
+
+        {hasOnboarded && !isQuickAddOpen && !isSettingsOpen && !isTourOpen && <UpdateBanner update={update} />}
 
         {/* Demo Mode Notice Banner */}
         {isDemoMode && (
@@ -876,6 +892,7 @@ export const App: React.FC = () => {
       />
 
       {isSettingsOpen && <React.Suspense fallback={null}><SettingsModal
+        update={update}
         isOpen={isSettingsOpen}
         onClose={() => { setIsSettingsOpen(false); setSettingsAnchor(undefined); }}
         initialAnchor={settingsAnchor}
@@ -948,6 +965,10 @@ export const App: React.FC = () => {
         isOpen={isHelpOpen}
         onClose={() => setIsHelpOpen(false)}
       />}
+
+      {update.showNotes && hasOnboarded && !shouldStartTour && !isTourOpen && !isBalancePromptOpen &&
+        !isQuickAddOpen && !isAddRecurringOpen && !isSettingsOpen && !isHelpOpen && !archivePreview &&
+        !isDiagnosticsModalOpen && !isInstallGuideOpen && <WhatsNew onClose={update.closeNotes} />}
 
       {/* First-time Welcome & Onboarding Modal */}
       {!hasOnboarded && !browserDemoOnly && <React.Suspense fallback={null}><OnboardingModal

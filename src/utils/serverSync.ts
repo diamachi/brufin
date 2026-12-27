@@ -7,6 +7,7 @@ import type { LocalDatabaseData } from './localDatabase';
 import { Capacitor } from '@capacitor/core';
 import {
   getLocalDatabaseData,
+  verifyLocalDatabase,
   loadSyncMetadata,
   replaceLocalDatabaseData,
   saveSyncMetadata,
@@ -258,6 +259,8 @@ async function getRemote(config?: ServerSyncConfig | null): Promise<ServerState>
 async function pushSnapshot(data: LocalDatabaseData, baseRevision: number, config?: ServerSyncConfig | null) {
   const activeConfig = config || parseConfig();
   if (!activeConfig) throw new Error('No server configured.');
+  validateSnapshot(data);
+  await verifyLocalDatabase();
   const response = await request<ServerState & { _status?: number }>('/api/state', {
     method: 'POST',
     body: JSON.stringify({
@@ -269,6 +272,10 @@ async function pushSnapshot(data: LocalDatabaseData, baseRevision: number, confi
   if (response._status !== 409 && (!Number.isSafeInteger(response.revision) || response.revision <= baseRevision || !response.data)) {
     throw new Error('Server did not confirm the saved revision.');
   }
+  if (response._status !== 409 && response.data) {
+    validateSnapshot(response.data);
+    if (!sameSnapshot(data, response.data)) throw new Error('The server returned different records. Sync paused.');
+  }
   return response;
 }
 
@@ -276,8 +283,13 @@ async function setBase(revision: number, data: LocalDatabaseData) {
   await saveSyncMetadata<SyncBase>(BASE_KEY, { revision, data: cloneData(data) });
 }
 
-async function applyRemoteData(data: LocalDatabaseData) {
-  await replaceLocalDatabaseData(data);
+// Never replace a disputed record unless the other copy and revision can
+// also be committed. A quota failure rolls back the entire transaction.
+async function applyRemoteData(data: LocalDatabaseData, revision: number, base = data, conflicts: SyncConflict[] = []) {
+  await replaceLocalDatabaseData(data, {
+    [BASE_KEY]: { revision, data: base } satisfies SyncBase,
+    [CONFLICTS_KEY]: conflicts,
+  });
 }
 
 export function getServerSyncConfig(): ServerSyncConfig | null {
@@ -387,13 +399,19 @@ export async function configureServerSync(
   };
   setStatus({ state: 'syncing', message: 'Connecting to BruFin server…', configured: true });
   try {
+    const beforeConnect = getLocalDatabaseData();
     const remote = await getRemote(config);
+    await verifyLocalDatabase();
+    if (beforeConnect !== getLocalDatabaseData()) throw new Error('Device records changed. Review them and connect again.');
     const local = cloneData(getLocalDatabaseData());
-    await saveSyncMetadata(CONFLICTS_KEY, [] satisfies SyncConflict[]);
+    if ((await loadSyncMetadata<SyncConflict[]>(CONFLICTS_KEY))?.length) {
+      throw new Error('Resolve outstanding sync conflicts before replacing this connection.');
+    }
+    if (beforeConnect !== getLocalDatabaseData()) throw new Error('Records changed while connecting. Try again.');
     let selectedData: LocalDatabaseData;
     if (strategy === 'server' && remote.data) {
       selectedData = remote.data;
-      await applyRemoteData(selectedData);
+      await applyRemoteData(selectedData, remote.revision);
     } else {
       selectedData = local;
       const result = await pushSnapshot(local, remote.revision, config);
@@ -404,7 +422,6 @@ export async function configureServerSync(
       setStatus({ state: 'connected', pending: false, conflicts: [], revision: result.revision, message: 'Connected · up to date', lastSyncedAt: new Date().toISOString() });
       return;
     }
-    await setBase(remote.revision, selectedData);
     localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
     setStatus({ state: 'connected', pending: false, conflicts: [], revision: remote.revision, message: 'Connected · up to date', lastSyncedAt: new Date().toISOString() });
   } catch (error) {
@@ -414,8 +431,10 @@ export async function configureServerSync(
 }
 
 export async function disconnectServerSync() {
+  if ((await loadSyncMetadata<SyncConflict[]>(CONFLICTS_KEY))?.length) {
+    throw new Error('Resolve the conflicting records first so both copies remain available.');
+  }
   localStorage.removeItem(CONFIG_KEY);
-  await saveSyncMetadata(CONFLICTS_KEY, [] satisfies SyncConflict[]);
   setStatus({ configured: false, state: 'local', pending: false, conflicts: [], message: 'This device only', revision: undefined });
 }
 
@@ -429,18 +448,18 @@ export async function syncNow(): Promise<void> {
   }
   const startEpoch = localChangeEpoch;
   syncPromise = (async () => {
-    const storedConflicts = (await loadSyncMetadata<SyncConflict[]>(CONFLICTS_KEY)) || [];
-    if (storedConflicts.length > 0) {
-      setStatus({ configured: true, state: 'conflict', pending: true, conflicts: storedConflicts, message: `${storedConflicts.length} sync conflict${storedConflicts.length === 1 ? '' : 's'} need review` });
-      return;
-    }
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setStatus({ configured: true, state: 'offline', pending: true, message: 'Offline · changes saved on this device' });
-      return;
-    }
-    setStatus({ configured: true, state: 'syncing', message: 'Syncing with BruFin server…' });
     try {
-      let base = await loadSyncMetadata<SyncBase>(BASE_KEY);
+      const storedConflicts = (await loadSyncMetadata<SyncConflict[]>(CONFLICTS_KEY)) || [];
+      if (storedConflicts.length > 0) {
+        setStatus({ configured: true, state: 'conflict', pending: true, conflicts: storedConflicts, message: `${storedConflicts.length} sync conflict${storedConflicts.length === 1 ? '' : 's'} need review` });
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setStatus({ configured: true, state: 'offline', pending: true, message: 'Offline · changes saved on this device' });
+        return;
+      }
+      setStatus({ configured: true, state: 'syncing', message: 'Syncing with BruFin server…' });
+      const base = await loadSyncMetadata<SyncBase>(BASE_KEY);
       if (!base) {
         setStatus({ configured: true, state: 'setup', pending: false, message: 'Choose how to connect this device in Settings' });
         return;
@@ -450,6 +469,10 @@ export async function syncNow(): Promise<void> {
         if (parseConfig()?.clientId !== config.clientId) return;
         // Read after network I/O so edits made while awaiting the server participate in the merge.
         const local = cloneData(getLocalDatabaseData());
+        if (remote.revision < base.revision || (!remote.data && base.revision > 0) ||
+            (remote.data && remote.revision === base.revision && !sameSnapshot(remote.data, base.data))) {
+          throw new Error('Server history changed. Review both copies before reconnecting.');
+        }
         if (!remote.data) {
           const initial = await pushSnapshot(local, remote.revision, config);
           if (initial._status === 409) continue;
@@ -460,23 +483,19 @@ export async function syncNow(): Promise<void> {
         const localChanged = !sameSnapshot(local, base.data);
         const serverChanged = remote.revision !== base.revision;
         if (!localChanged && serverChanged) {
-          await applyRemoteData(remote.data);
-          await setBase(remote.revision, remote.data);
+          await applyRemoteData(remote.data, remote.revision);
           setStatus({ configured: true, state: 'connected', pending: false, conflicts: [], revision: remote.revision, message: 'Connected · up to date', lastSyncedAt: new Date().toISOString() });
           return;
         }
         if (localChanged && serverChanged) {
           const { merged, conflicts } = mergeSnapshots(base.data, local, remote.data);
           if (conflicts.length) {
-            await applyRemoteData(merged);
-            await setBase(remote.revision, remote.data);
-            await saveSyncMetadata(CONFLICTS_KEY, conflicts);
+            await applyRemoteData(merged, remote.revision, remote.data, conflicts);
             setStatus({ configured: true, state: 'conflict', pending: true, conflicts, revision: remote.revision, message: `${conflicts.length} sync conflict${conflicts.length === 1 ? '' : 's'} need review` });
             return;
           }
           if (sameSnapshot(merged, remote.data)) {
-            await applyRemoteData(remote.data);
-            await setBase(remote.revision, remote.data);
+            await applyRemoteData(remote.data, remote.revision);
             setStatus({ configured: true, state: 'connected', pending: false, conflicts: [], revision: remote.revision, message: 'Connected · up to date', lastSyncedAt: new Date().toISOString() });
             return;
           }
@@ -484,8 +503,7 @@ export async function syncNow(): Promise<void> {
           const pushed = await pushSnapshot(merged, remote.revision, config);
           if (pushed._status === 409 || beforePush !== localChangeEpoch) continue;
           if (parseConfig()?.clientId !== config.clientId) return;
-          await applyRemoteData(merged);
-          await setBase(pushed.revision, pushed.data || merged);
+          await applyRemoteData(merged, pushed.revision, pushed.data || merged);
           setStatus({ configured: true, state: 'connected', pending: false, conflicts: [], revision: pushed.revision, message: 'Connected · up to date', lastSyncedAt: new Date().toISOString() });
           return;
         }
@@ -496,8 +514,6 @@ export async function syncNow(): Promise<void> {
           setStatus({ configured: true, state: 'connected', pending: false, conflicts: [], revision: pushed.revision, message: 'Connected · up to date', lastSyncedAt: new Date().toISOString() });
           return;
         }
-        if (serverChanged) await applyRemoteData(remote.data);
-        await setBase(remote.revision, remote.data);
         setStatus({ configured: true, state: 'connected', pending: false, conflicts: [], revision: remote.revision, message: 'Connected · up to date', lastSyncedAt: new Date().toISOString() });
         return;
       }
@@ -519,7 +535,15 @@ export async function resolveServerSyncConflict(conflictId: string, choice: 'loc
   const conflicts = (await loadSyncMetadata<SyncConflict[]>(CONFLICTS_KEY)) || [];
   const conflict = conflicts.find((item) => item.id === conflictId);
   if (!conflict) return;
-  if (choice === 'local') {
+  const snapshot = getLocalDatabaseData();
+  const currentValue = conflict.section === 'monthlyTarget' ? snapshot.monthlyTarget :
+    (snapshot[conflict.section] as unknown[]).find(item => itemKey(conflict.section, item) === conflict.itemKey) ?? null;
+  const editedSinceConflict = !equal(currentValue, conflict.serverValue);
+  if (editedSinceConflict) {
+    if (!window.confirm('This record changed again. Keep the newest device edit instead of either earlier copy?')) return;
+  }
+  const remaining = conflicts.filter((item) => item.id !== conflictId);
+  if (!editedSinceConflict && choice === 'local') {
     const data = cloneData(getLocalDatabaseData());
     if (conflict.section === 'monthlyTarget') {
       data.monthlyTarget = Number(conflict.localValue);
@@ -529,10 +553,10 @@ export async function resolveServerSyncConflict(conflictId: string, choice: 'loc
       const nextValue = conflict.localValue;
       (data as unknown as Record<string, unknown>)[conflict.section] = nextValue === null ? withoutItem : [...withoutItem, nextValue];
     }
-    await replaceLocalDatabaseData(data);
+    await replaceLocalDatabaseData(data, { [CONFLICTS_KEY]: remaining });
+  } else {
+    await saveSyncMetadata(CONFLICTS_KEY, remaining);
   }
-  const remaining = conflicts.filter((item) => item.id !== conflictId);
-  await saveSyncMetadata(CONFLICTS_KEY, remaining);
   setStatus({ conflicts: remaining, state: remaining.length ? 'conflict' : 'syncing', pending: true, message: remaining.length ? `${remaining.length} sync conflicts need review` : 'Applying your choice…' });
   if (remaining.length === 0) await syncNow();
 }
@@ -553,10 +577,6 @@ export function startServerSyncMonitor() {
   window.addEventListener('brufin:data-changed', onChange);
   window.addEventListener('online', onReconnect);
   window.addEventListener('focus', onReconnect);
-  void (async () => {
-    const conflicts = (await loadSyncMetadata<SyncConflict[]>(CONFLICTS_KEY)) || [];
-    if (conflicts.length) setStatus({ configured: true, state: 'conflict', pending: true, conflicts, message: `${conflicts.length} sync conflicts need review` });
-    else if (parseConfig()) void syncNow();
-    window.setInterval(() => { if (document.visibilityState === 'visible' && parseConfig()) void syncNow(); }, 30_000);
-  })();
+  if (parseConfig()) void syncNow();
+  window.setInterval(() => { if (document.visibilityState === 'visible' && parseConfig()) void syncNow(); }, 30_000);
 }

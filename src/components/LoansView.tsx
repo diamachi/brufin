@@ -20,7 +20,7 @@ import { ScreenSummaryHeader } from './ScreenHeaders';
 
 interface Props {
   loans: LoanItem[];
-  onUpdateLoans: (loans: LoanItem[]) => void;
+  onUpdateLoans: (loans: LoanItem[]) => Promise<boolean>;
 }
 
 export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
@@ -112,7 +112,7 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
     setIsModalOpen(true);
   };
 
-  const handleSaveLoan = (e: React.FormEvent) => {
+  const handleSaveLoan = async (e: React.FormEvent) => {
     e.preventDefault();
     const principal = parseFloat(formPrincipal) || 0;
     const rate = parseFloat(formRate) || 0;
@@ -133,7 +133,7 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
             }
           : l
       );
-      onUpdateLoans(updated);
+      if (!(await onUpdateLoans(updated))) return;
     } else {
       const newLoan: LoanItem = {
         id: `loan_${Date.now()}`,
@@ -145,17 +145,17 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
         monthlyPayment: payment,
         startDate: getTodayDateString(),
       };
-      onUpdateLoans([...loans, newLoan]);
+      if (!(await onUpdateLoans([...loans, newLoan]))) return;
       setSelectedLoanId(newLoan.id);
     }
 
     setIsModalOpen(false);
   };
 
-  const handleDeleteLoan = (id: string) => {
+  const handleDeleteLoan = async (id: string) => {
     if (confirm('Delete this loan?')) {
       const updated = loans.filter((l) => l.id !== id);
-      onUpdateLoans(updated);
+      if (!(await onUpdateLoans(updated))) return;
       if (selectedLoanId === id) {
         setSelectedLoanId(updated[0]?.id || '');
       }

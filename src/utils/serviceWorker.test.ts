@@ -24,6 +24,7 @@ function worker() {
 
 it('leaves API reads, authenticated requests and other applications to the network', () => {
   const { send, match } = worker();
+  expect(send('version.json')).toBeUndefined();
   expect(send('/api/state')).toBeUndefined();
   expect(send('api/state')).toBeUndefined();
   expect(send('assets/app.js', { Authorization: 'Bearer test' })).toBeUndefined();

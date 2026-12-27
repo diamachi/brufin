@@ -12,7 +12,7 @@ import { formatINR, getCurrentMonthKey } from '../utils/dateUtils';
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (payment: RecurringPayment) => void;
+  onSave: (payment: RecurringPayment) => Promise<boolean>;
   initialData?: RecurringPayment | null;
   creditCards?: CreditCard[];
   paymentMethods?: PaymentMethodItem[];
@@ -90,7 +90,7 @@ export const AddRecurringModal: React.FC<Props> = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
       setError('Please enter a bill or subscription name (e.g. Netflix, Rent, Wifi)');
@@ -139,7 +139,7 @@ export const AddRecurringModal: React.FC<Props> = ({
       }
     }
 
-    onSave({
+    if (!(await onSave({
       id: initialData?.id || `rec_${Date.now()}`,
       name: name.trim(),
       category,
@@ -152,7 +152,7 @@ export const AddRecurringModal: React.FC<Props> = ({
       frequency: 'Monthly',
       paymentMode,
       dueDay: parseInt(dueDay) || 5,
-    });
+    }))) return;
 
     onClose();
   };

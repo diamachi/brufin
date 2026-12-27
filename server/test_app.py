@@ -49,3 +49,27 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(self.post()[0], 400)
         with app.closing(app.connect_db()) as db:
             self.assertEqual(app.read_state(db)['revision'], 1)
+
+    def test_rejects_invalid_financial_fields(self):
+        self.post()
+        for key, record in (
+            ('transactions', {'id': 't', 'amount': -3}),
+            ('loans', {'id': 'l', 'name': 'Loan', 'monthlyPayment': 0}),
+            ('investments', {'id': 'i', 'name': 'Stock', 'type': 'stock', 'investedAmount': -100}),
+            ('monthlyBalances', {'id': 'b', 'month': '2026-13', 'startBalance': 0, 'endBalance': 0}),
+        ):
+            self.data[key] = [record]
+            self.assertEqual(self.post(1, key)[0], 400)
+            self.data[key] = []
+        self.assertEqual(self.post(1, 'valid')[1]['revision'], 2)
+
+    def test_readback_failure_rolls_back_revision_and_records(self):
+        self.post()
+        self.data['paymentMethods'] = [{'id': 'upi', 'name': 'UPI'}]
+        with patch.object(app, 'write_records', return_value=None):
+            self.assertEqual(self.post(1, 'incomplete')[0], 500)
+        with app.closing(app.connect_db()) as db:
+            state = app.read_state(db)
+        self.assertEqual(state['revision'], 1)
+        self.assertEqual(state['data']['paymentMethods'], [])
+        self.assertEqual(self.post(1, 'incomplete')[0], 200)

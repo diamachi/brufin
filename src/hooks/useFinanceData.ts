@@ -57,7 +57,7 @@ export function useFinanceData(showToast: ToastFn) {
       return true;
     } catch (error) {
       console.error('Local database write failed', error);
-      showToast('Could not save to this device. Please retry and export a backup.');
+      showToast('Save failed. Check storage and other open tabs. Export a backup before reloading.');
       return false;
     }
   }, [showToast]);
@@ -102,15 +102,17 @@ export function useFinanceData(showToast: ToastFn) {
   }, [transactions, persistWrite, showToast]);
 
   const handleUpdateTarget = useCallback(async (target: number) => {
-    if (!(await persistWrite(saveMonthlyTarget(target)))) return;
+    if (!(await persistWrite(saveMonthlyTarget(target)))) return false;
     setMonthlyTarget(target);
     showToast(`Monthly budget target set to ₹ ${target.toLocaleString('en-IN')}`);
+    return true;
   }, [persistWrite, showToast]);
 
   const handleUpdateRecurring = useCallback(async (payments: RecurringPayment[]) => {
-    if (!(await persistWrite(saveRecurringPayments(payments)))) return;
+    if (!(await persistWrite(saveRecurringPayments(payments)))) return false;
     setRecurringPayments(payments);
     showToast('Recurring payments updated');
+    return true;
   }, [persistWrite, showToast]);
 
   const handleSaveNewRecurring = useCallback(async (rec: RecurringPayment) => {
@@ -118,21 +120,24 @@ export function useFinanceData(showToast: ToastFn) {
     const updated = exists
       ? recurringPayments.map((r) => (r.id === rec.id ? rec : r))
       : [...recurringPayments, rec];
-    if (!(await persistWrite(saveRecurringPayments(updated)))) return;
+    if (!(await persistWrite(saveRecurringPayments(updated)))) return false;
     setRecurringPayments(updated);
     showToast(`Saved recurring bill: ${rec.name}`);
+    return true;
   }, [recurringPayments, persistWrite, showToast]);
 
   const handleUpdateInvestments = useCallback(async (items: InvestmentItem[]) => {
-    if (!(await persistWrite(saveInvestments(items)))) return;
+    if (!(await persistWrite(saveInvestments(items)))) return false;
     setInvestments(items);
     showToast('Investments updated');
+    return true;
   }, [persistWrite, showToast]);
 
   const handleUpdateCreditCards = useCallback(async (cards: CreditCard[]) => {
-    if (!(await persistWrite(saveCreditCards(cards)))) return;
+    if (!(await persistWrite(saveCreditCards(cards)))) return false;
     setCreditCards(cards);
     showToast('Credit cards updated');
+    return true;
   }, [persistWrite, showToast]);
 
   const handleUpdatePaymentMethods = useCallback(async (methods: PaymentMethodItem[]): Promise<boolean> => {
@@ -152,22 +157,25 @@ export function useFinanceData(showToast: ToastFn) {
   }, [persistWrite, showToast]);
 
   const handleUpdateLoans = useCallback(async (items: LoanItem[]) => {
-    if (!(await persistWrite(saveLoans(items)))) return;
+    if (!(await persistWrite(saveLoans(items)))) return false;
     setLoans(items);
     showToast('Loans updated');
+    return true;
   }, [persistWrite, showToast]);
 
   const handleUpdateBalances = useCallback(async (bals: MonthlyAccountBalance[]) => {
-    if (!(await persistWrite(saveMonthlyBalances(bals)))) return;
+    if (!(await persistWrite(saveMonthlyBalances(bals)))) return false;
     setMonthlyBalances(bals);
     showToast('Bank balances updated');
+    return true;
   }, [persistWrite, showToast]);
 
   const handleSaveUnifiedBalance = useCallback(async (mKey: string, start: number | null, end: number | null, notes?: string) => {
     const updated = updateUnifiedMonthlyBalance(monthlyBalances, mKey, start, end, notes);
-    if (!(await persistWrite(saveMonthlyBalances(updated)))) return;
+    if (!(await persistWrite(saveMonthlyBalances(updated)))) return false;
     setMonthlyBalances(updated);
     showToast(`Saved liquid balance for ${mKey}`);
+    return true;
   }, [monthlyBalances, persistWrite, showToast]);
 
   return {

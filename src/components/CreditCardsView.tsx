@@ -26,7 +26,7 @@ interface Props {
   transactions: Transaction[];
   selectedMonth: string;
   onEditTransaction: (t: Transaction) => void;
-  onUpdateCreditCards: (cards: CreditCard[]) => void;
+  onUpdateCreditCards: (cards: CreditCard[]) => Promise<boolean>;
 }
 
 const CreditCardsViewComponent: React.FC<Props> = ({
@@ -150,18 +150,18 @@ const CreditCardsViewComponent: React.FC<Props> = ({
     setIsModalOpen(true);
   };
 
-  const handleDeleteCard = (card: CreditCard) => {
+  const handleDeleteCard = async (card: CreditCard) => {
     const confirmMsg = `Remove ${card.shortName}? This will also remove it from the payment options in expenses.`;
     if (confirm(confirmMsg)) {
       const updated = creditCards.filter((c) => c.id !== card.id);
-      onUpdateCreditCards(updated);
+      if (!(await onUpdateCreditCards(updated))) return;
       if (currentIndex >= updated.length) {
         setCurrentIndex(Math.max(0, updated.length - 1));
       }
     }
   };
 
-  const handleSaveCard = (e: React.FormEvent) => {
+  const handleSaveCard = async (e: React.FormEvent) => {
     e.preventDefault();
     const shortNameClean = formShortName.trim();
     const bankClean = formBank.trim() || 'Bank';
@@ -192,7 +192,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
             }
           : c
       );
-      onUpdateCreditCards(updated);
+      if (!(await onUpdateCreditCards(updated))) return;
     } else {
       const newCard: CreditCard = {
         id: `card_${Date.now()}`,
@@ -205,7 +205,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
         cardTone,
       };
       const updated = [...creditCards, newCard];
-      onUpdateCreditCards(updated);
+      if (!(await onUpdateCreditCards(updated))) return;
       setCurrentIndex(updated.length - 1);
     }
 

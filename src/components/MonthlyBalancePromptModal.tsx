@@ -16,7 +16,7 @@ interface Props {
   monthKey: string; // YYYY-MM
   mode?: BalancePromptMode;
   monthlyBalances: MonthlyAccountBalance[];
-  onSaveBalance: (monthKey: string, startBalance: number | null, endBalance: number | null, notes?: string) => void;
+  onSaveBalance: (monthKey: string, startBalance: number | null, endBalance: number | null, notes?: string) => Promise<boolean>;
   onDisablePrompts?: () => void;
 }
 
@@ -47,7 +47,7 @@ export const MonthlyBalancePromptModal: React.FC<Props> = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const s = startInput === '' ? null : Number(startInput);
     const end = endInput === '' ? null : Number(endInput);
@@ -57,7 +57,7 @@ export const MonthlyBalancePromptModal: React.FC<Props> = ({
       return;
     }
 
-    onSaveBalance(monthKey, s, end, notes.trim());
+    if (!(await onSaveBalance(monthKey, s, end, notes.trim()))) return;
 
     // Mark prompt as answered/dismissed for this month
     if (mode === 'start_of_month') {

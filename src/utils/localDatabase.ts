@@ -1,3 +1,4 @@
+import { validateData } from './validateData';
 /**
  * Local persistence boundary: maintains an in-memory snapshot backed by IndexedDB. Writes are serialized so overlapping UI updates cannot reorder database commits.
  */
@@ -71,6 +72,8 @@ let databasePromise: Promise<IDBDatabase> | null = null;
 let cachedData: LocalDatabaseData = { ...EMPTY_DATA };
 let isInitialized = false;
 let writeQueue: Promise<void> = Promise.resolve();
+let pendingWrites = 0;
+export const hasPendingWrites = () => pendingWrites > 0;
 
 /** Open the IndexedDB connection and create or upgrade its stores when the schema version changes. */
 function openDatabase(): Promise<IDBDatabase> {
@@ -96,11 +99,15 @@ function openDatabase(): Promise<IDBDatabase> {
         if (oldSections && oldTransactions) {
           oldTransactions.onsuccess = () => {
             const value = (oldTransactions.result as StoredSection | undefined)?.value;
-            if (Array.isArray(value)) {
-              const transactionsStore = upgradeTransaction!.objectStore(TRANSACTIONS_STORE);
-              value.forEach((item) => {
-                if (item && typeof item.id === 'string') transactionsStore.put(item);
-              });
+            if (oldTransactions.result) {
+              try {
+                validateData({ transactions: value });
+                const store = upgradeTransaction!.objectStore(TRANSACTIONS_STORE);
+                for (const item of value as Transaction[]) store.add(item);
+              } catch {
+                upgradeTransaction!.abort();
+                return;
+              }
             }
             oldSections.delete('transactions');
           };
@@ -125,24 +132,13 @@ function openDatabase(): Promise<IDBDatabase> {
 }
 
 function readLegacyValue<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw === null ? fallback : JSON.parse(raw) as T;
-  } catch {
-    return fallback;
+  const raw = localStorage.getItem(key);
+  if (raw === null) return fallback;
+  const value = JSON.parse(raw) as T;
+  if (key === LEGACY_KEYS.monthlyTarget ? typeof value !== 'number' || !(value > 0) : !Array.isArray(value)) {
+    throw new Error('Invalid legacy data. Migration stopped.');
   }
-}
-
-function canRemoveLegacyValue(key: string): boolean {
-  try {
-    const raw = localStorage.getItem(key);
-    if (raw === null) return true;
-    const value = JSON.parse(raw) as unknown;
-    if (key === LEGACY_KEYS.monthlyTarget) return typeof value === 'number' && Number.isFinite(value) && value > 0;
-    return Array.isArray(value);
-  } catch {
-    return false;
-  }
+  return value;
 }
 
 function normalizeSection<K extends SectionName>(name: K, value: unknown): LocalDatabaseData[K] {
@@ -172,13 +168,64 @@ function waitForTransaction(transaction: IDBTransaction): Promise<void> {
   });
 }
 
-/** Persist changed sections in an IndexedDB transaction; transaction records are compared by ID to avoid rewriting unchanged rows. */
-async function writeSectionsDirect(
-  database: IDBDatabase,
-  data: LocalDatabaseUpdates,
-  previousTransactions: Transaction[] = []
-): Promise<void> {
-  const transaction = database.transaction([SECTION_STORE, TRANSACTIONS_STORE], 'readwrite');
+// Read and compare inside the same transaction as the write. Never replace a
+// section another tab changed while this instance was open.
+function checkStoredData(
+  transaction: IDBTransaction, expected: LocalDatabaseData, keys: SectionName[],
+  onMatch: () => void, initializing = false
+) {
+  const sections = transaction.objectStore(SECTION_STORE).getAll() as IDBRequest<StoredSection[]>;
+  const rows = keys.includes('transactions')
+    ? transaction.objectStore(TRANSACTIONS_STORE).getAll() as IDBRequest<Transaction[]> : null;
+  // IndexedDB dispatches requests in order. Queue writes synchronously in the last callback.
+  (rows ?? sections).onsuccess = () => {
+    try {
+      const stored = new Map(sections.result.map(section => [section.name, section.value]));
+      if (initializing) {
+        if (stored.size || rows?.result.length) throw new Error('Database already populated');
+      } else {
+        for (const key of keys) {
+          if (key === 'transactions') {
+            const byId = new Map(rows!.result.map(row => [row.id, row]));
+            if (byId.size !== expected.transactions.length ||
+                expected.transactions.some(row => JSON.stringify(byId.get(row.id)) !== JSON.stringify(row))) {
+              throw new Error('Transactions changed');
+            }
+          } else {
+            const value = stored.has(key) ? stored.get(key) : EMPTY_DATA[key];
+            if (JSON.stringify(value) !== JSON.stringify(expected[key])) throw new Error('Section changed');
+          }
+        }
+      }
+      onMatch();
+    } catch {
+      transaction.abort();
+    }
+  };
+}
+
+export async function verifyLocalDatabase(): Promise<void> {
+  if (browserDemoOnly) return;
+  if (!isInitialized || !databasePromise || hasPendingWrites()) throw new Error('Storage is busy or unavailable');
+  const expected = cachedData;
+  const database = await databasePromise;
+  const tx = database.transaction([SECTION_STORE, TRANSACTIONS_STORE], 'readonly');
+  checkStoredData(tx, expected, Object.keys(EMPTY_DATA) as SectionName[], () => {});
+  await waitForTransaction(tx);
+  if (expected !== cachedData || hasPendingWrites()) throw new Error('Records changed during verification');
+}
+
+async function writeSectionsDirect(database: IDBDatabase, data: LocalDatabaseUpdates, previous?: LocalDatabaseData, metadata: Record<string, unknown> = {}) {
+  const tx = database.transaction([SECTION_STORE, TRANSACTIONS_STORE, SYNC_STORE], 'readwrite');
+  checkStoredData(tx, previous ?? EMPTY_DATA, Object.keys(data) as SectionName[],
+    () => {
+      queueWrites(tx, data, previous?.transactions ?? []);
+      for (const [key, value] of Object.entries(metadata)) tx.objectStore(SYNC_STORE).put({ key, value });
+    }, !previous);
+  await waitForTransaction(tx);
+}
+
+function queueWrites(transaction: IDBTransaction, data: LocalDatabaseUpdates, previousTransactions: Transaction[]) {
   const sectionStore = transaction.objectStore(SECTION_STORE);
   for (const [name, value] of Object.entries(data) as [SectionName, LocalDatabaseData[SectionName]][]) {
     if (name === 'transactions') {
@@ -196,7 +243,6 @@ async function writeSectionsDirect(
       sectionStore.put({ name, value } satisfies StoredSection);
     }
   }
-  await waitForTransaction(transaction);
 }
 
 /** Hydrate the in-memory snapshot from IndexedDB, importing supported legacy values before exposing the database to the UI. */
@@ -227,6 +273,10 @@ export async function initializeLocalDatabase(): Promise<void> {
     loaded = { ...EMPTY_DATA, transactions };
     for (const section of sections) {
       if (section.name in EMPTY_DATA) {
+        if (section.name === 'transactions' || section.value == null ||
+            (section.name !== 'monthlyTarget' && !Array.isArray(section.value))) {
+          throw new Error('Unreadable local records. Initialization stopped.');
+        }
         (loaded as unknown as Record<string, unknown>)[section.name] = normalizeSection(section.name, section.value);
       }
     }
@@ -245,14 +295,14 @@ export async function initializeLocalDatabase(): Promise<void> {
       expenseCategories: readLegacyValue(LEGACY_KEYS.expenseCategories, EMPTY_DATA.expenseCategories),
       incomeCategories: readLegacyValue(LEGACY_KEYS.incomeCategories, EMPTY_DATA.incomeCategories),
     };
+    validateData({ ...loaded }, true);
     loaded = Object.fromEntries(
       Object.entries(loaded).map(([name, value]) => [name, normalizeSection(name as SectionName, value)])
     ) as unknown as LocalDatabaseData;
-    await writeSectionsDirect(database, loaded, []);
+    await writeSectionsDirect(database, loaded);
 
     // Remove old copies only after the IndexedDB transaction has committed.
     for (const key of Object.values(LEGACY_KEYS)) {
-      if (!canRemoveLegacyValue(key)) continue;
       try { localStorage.removeItem(key); } catch { /* IndexedDB copy is already committed. */ }
     }
   }
@@ -267,31 +317,40 @@ export function getLocalDatabaseData(): LocalDatabaseData {
 }
 
 /** Queue section updates behind earlier writes, keeping the memory snapshot and persisted state in commit order. */
-export function saveLocalDatabaseSections(updates: LocalDatabaseUpdates): Promise<void> {
+export function saveLocalDatabaseSections(updates: LocalDatabaseUpdates, metadata?: Record<string, unknown>): Promise<void> {
   if (!isInitialized) return Promise.reject(new Error('Local database has not finished initializing.'));
+  const expected = cachedData;
   const normalized = Object.fromEntries(
     Object.entries(updates).map(([name, value]) => [name, normalizeSection(name as SectionName, value)])
   ) as LocalDatabaseUpdates;
 
+  pendingWrites++;
   const operation = writeQueue.then(async () => {
+    validateData({ ...updates });
+    const keys = Object.keys(updates) as SectionName[];
+    if (keys.some(key => updates[key] === undefined || expected[key] !== cachedData[key])) {
+      throw new Error('Overlapping edits. Review the latest records before retrying.');
+    }
     if (!browserDemoOnly) {
-      const database = await openDatabase();
-      await writeSectionsDirect(database, normalized, cachedData.transactions);
+      if (!databasePromise) throw new Error('Database connection closed');
+      const database = await databasePromise;
+      await writeSectionsDirect(database, normalized, cachedData, metadata);
     }
     cachedData = { ...cachedData, ...normalized };
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('brufin:data-changed'));
-  });
+  }).finally(() => { pendingWrites--; });
   writeQueue = operation.catch(() => undefined);
   return operation;
 }
 
-export function replaceLocalDatabaseData(data: LocalDatabaseData): Promise<void> {
-  return saveLocalDatabaseSections(data);
+export function replaceLocalDatabaseData(data: LocalDatabaseData, metadata?: Record<string, unknown>): Promise<void> {
+  return saveLocalDatabaseSections(data, metadata);
 }
 
 export async function loadSyncMetadata<T>(key: string): Promise<T | null> {
   if (browserDemoOnly) return null;
-  const database = await openDatabase();
+  if (!databasePromise) throw new Error('Database connection closed');
+  const database = await databasePromise;
   const transaction = database.transaction(SYNC_STORE, 'readonly');
   const request = transaction.objectStore(SYNC_STORE).get(key) as IDBRequest<{ key: string; value: T } | undefined>;
   return new Promise((resolve, reject) => {
@@ -302,7 +361,8 @@ export async function loadSyncMetadata<T>(key: string): Promise<T | null> {
 
 export async function saveSyncMetadata<T>(key: string, value: T): Promise<void> {
   if (browserDemoOnly) return;
-  const database = await openDatabase();
+  if (!databasePromise) throw new Error('Database connection closed');
+  const database = await databasePromise;
   const transaction = database.transaction(SYNC_STORE, 'readwrite');
   transaction.objectStore(SYNC_STORE).put({ key, value });
   await waitForTransaction(transaction);

@@ -13,7 +13,7 @@ import { useModalDialog } from '../hooks/useModalDialog';
 interface Props {
   monthlyBalances: MonthlyAccountBalance[];
   selectedMonth: string;
-  onUpdateBalances: (balances: MonthlyAccountBalance[]) => void;
+  onUpdateBalances: (balances: MonthlyAccountBalance[]) => Promise<boolean>;
 }
 
 const BalancesViewComponent: React.FC<Props> = ({
@@ -66,13 +66,13 @@ const BalancesViewComponent: React.FC<Props> = ({
   };
 
   // Save monthly balance
-  const handleSaveBalance = (e: React.FormEvent) => {
+  const handleSaveBalance = async (e: React.FormEvent) => {
     e.preventDefault();
     const s = inputStart === '' ? null : Number(inputStart);
     const end = inputEnd === '' ? null : Number(inputEnd);
 
     const updated = updateUnifiedMonthlyBalance(monthlyBalances, targetMonth, s, end, inputNotes);
-    onUpdateBalances(updated);
+    if (!(await onUpdateBalances(updated))) return;
     setIsEditModalOpen(false);
   };
 

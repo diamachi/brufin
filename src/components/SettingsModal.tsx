@@ -38,8 +38,11 @@ import { browserDemoOnly } from '../utils/installMode';
 import { ServerSyncPanel } from './ServerSyncPanel';
 import type { ServerSyncStatus } from '../utils/serverSync';
 import { useModalDialog } from '../hooks/useModalDialog';
+import { UpdateSettings } from './WebUpdates';
+import type { WebUpdate } from '../hooks/useWebUpdate';
 
 interface Props {
+  update: WebUpdate;
   isOpen: boolean;
   onClose: () => void;
   initialAnchor?: string;
@@ -47,11 +50,11 @@ interface Props {
   showTourOnNextLaunch?: boolean;
   onToggleShowTourOnNextLaunch?: (enabled: boolean) => void;
   monthlyTarget: number;
-  onUpdateTarget: (target: number) => void;
+  onUpdateTarget: (target: number) => Promise<boolean>;
   recurringPayments: RecurringPayment[];
-  onUpdateRecurring: (payments: RecurringPayment[]) => void;
+  onUpdateRecurring: (payments: RecurringPayment[]) => Promise<boolean>;
   paymentMethods: PaymentMethodItem[];
-  onUpdatePaymentMethods: (methods: PaymentMethodItem[]) => void;
+  onUpdatePaymentMethods: (methods: PaymentMethodItem[]) => Promise<boolean>;
   expenseCategories: string[];
   incomeCategories: string[];
   onUpdateCategories: (type: TransactionCategoryType, categories: string[]) => Promise<boolean>;
@@ -96,6 +99,7 @@ const SECTION_TABS: { id: SettingsSection; label: string }[] = [
 ];
 
 export const SettingsModal: React.FC<Props> = ({
+  update,
   isOpen,
   onClose,
   initialAnchor,
@@ -254,17 +258,17 @@ export const SettingsModal: React.FC<Props> = ({
     void onUpdateCategories(categoryType, categoryNames.filter((category) => category !== name));
   };
 
-  const handleSaveTarget = (e: React.FormEvent) => {
+  const handleSaveTarget = async (e: React.FormEvent) => {
     e.preventDefault();
     const val = parseFloat(targetInput);
     if (!isNaN(val) && val > 0) {
-      onUpdateTarget(val);
+      if (!(await onUpdateTarget(val))) return;
       setTargetSaved(true);
       setTimeout(() => setTargetSaved(false), 2000);
     }
   };
 
-  const handleAddRecurring = (e: React.FormEvent) => {
+  const handleAddRecurring = async (e: React.FormEvent) => {
     e.preventDefault();
     const num = parseFloat(recAmount);
     if (!recName.trim() || isNaN(num) || num <= 0) return;
@@ -279,7 +283,7 @@ export const SettingsModal: React.FC<Props> = ({
       paymentMode: 'UPI',
     };
 
-    onUpdateRecurring([...recurringPayments, newRec]);
+    if (!(await onUpdateRecurring([...recurringPayments, newRec]))) return;
     setRecName('');
     setRecAmount('');
     setRecValidity('');
@@ -287,10 +291,11 @@ export const SettingsModal: React.FC<Props> = ({
   };
 
   const handleDeleteRecurring = (id: string) => {
+    if (!confirm('Remove this recurring bill? Existing transactions will stay in your records.')) return;
     onUpdateRecurring(recurringPayments.filter((r) => r.id !== id));
   };
 
-  const handleAddPaymentMethod = (e: React.FormEvent) => {
+  const handleAddPaymentMethod = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = newMethodName.trim();
     if (!cleanName) return;
@@ -309,15 +314,15 @@ export const SettingsModal: React.FC<Props> = ({
       isCustom: true,
     };
 
-    onUpdatePaymentMethods([...paymentMethods, newMethod]);
+    if (!(await onUpdatePaymentMethods([...paymentMethods, newMethod]))) return;
     setNewMethodName('');
     setShowAddPaymentMethod(false);
   };
 
-  const handleDeletePaymentMethod = (id: string, name: string) => {
+  const handleDeletePaymentMethod = async (id: string, name: string) => {
     if (confirm(`Remove "${name}" from payment options? Existing transactions keep their payment method.`)) {
       const updated = paymentMethods.filter((pm) => pm.id !== id);
-      onUpdatePaymentMethods(updated);
+      if (!(await onUpdatePaymentMethods(updated))) return;
     }
   };
 
@@ -433,6 +438,8 @@ export const SettingsModal: React.FC<Props> = ({
                   ))}
                 </div>
               </div>
+
+              <UpdateSettings update={update} />
 
               {/* Customization shortcuts */}
               <div id="settings-customize" className="scroll-mt-4 p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
@@ -1082,10 +1089,7 @@ export const SettingsModal: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        if (confirm('Clear all sample demo data and start fresh with an empty database?')) {
-                          if (onClearDemoData) onClearDemoData();
-                          onClose();
-                        }
+                        onClearDemoData?.();
                       }}
                       className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--brufin-accent-bg)] px-3 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-[var(--brufin-accent-bg-hover)] cursor-pointer"
                     >
@@ -1097,8 +1101,7 @@ export const SettingsModal: React.FC<Props> = ({
                       type="button"
                       onClick={() => {
                         if (confirm('Load sample demo data? This is great for exploring all features, but will replace current records.')) {
-                          if (onLoadDemoData) onLoadDemoData();
-                          onClose();
+                          onLoadDemoData?.();
                         }
                       }}
                       className="flex-1 py-2 px-3 rounded-xl bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface-alt)] hover:bg-slate-100 dark:hover:bg-[var(--brufin-hover-dark)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all flex items-center justify-center gap-1.5"
@@ -1175,7 +1178,6 @@ export const SettingsModal: React.FC<Props> = ({
                       : 'Permanently delete all your personal financial data from this device? This will erase all transactions and records completely.';
                     if (confirm(prompt)) {
                       onResetData();
-                      onClose();
                     }
                   }}
                   className="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-300 dark:border-rose-500/30 text-xs font-bold transition-colors flex items-center gap-1.5"

@@ -14,6 +14,7 @@ import sqlite3
 import threading
 import time
 from contextlib import closing
+from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -158,12 +159,16 @@ def initialize_db() -> None:
             legacy = db.execute("SELECT data_json FROM app_state WHERE id=1").fetchone()
             if legacy and legacy["data_json"]:
                 snapshot = json.loads(legacy["data_json"])
+                db.execute("BEGIN IMMEDIATE")
                 write_records(db, snapshot)
                 db.execute(
                     "UPDATE app_state SET has_data=1, monthly_target=?, updated_at=? WHERE id=1",
                     (snapshot.get("monthlyTarget", 50000), time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
                 )
+                if not same_records(snapshot, read_state(db)["data"]):
+                    raise ValueError("Could not verify migrated records")
                 db.execute("UPDATE app_state SET data_json=NULL WHERE id=1")
+                db.execute("COMMIT")
         db.execute(
             "INSERT OR IGNORE INTO app_state(id, revision, has_data, monthly_target, updated_at) "
             "VALUES (1, 0, 0, 50000, datetime('now'))"
@@ -185,6 +190,64 @@ def record_id(collection: str, item: object) -> str:
     if collection in ("expenseCategories", "incomeCategories"):
         return str(item)
     return str(item["id"])
+
+
+def same_records(expected: dict, stored: dict) -> bool:
+    """Compare SQLite readback before committing, independent of row order."""
+    if expected.get("monthlyTarget", 50000) != stored["monthlyTarget"]:
+        return False
+    for name in COLLECTIONS:
+        rows = {record_id(name, row): row for row in stored[name]}
+        if len(rows) != len(expected[name]) or any(rows.get(record_id(name, row)) != row for row in expected[name]):
+            return False
+    return True
+
+
+def valid_record(name: str, row: dict) -> bool:
+    """Reject malformed ledger data even if an older client submits it."""
+    def text(key):
+        return isinstance(row.get(key), str) and bool(row[key].strip())
+
+    def number(key):
+        value = row.get(key)
+        return type(value) in (int, float) and -math.inf < value < math.inf
+
+    def positive(key):
+        return number(key) and row[key] > 0
+
+    def month(key):
+        return text(key) and len(row[key]) == 7 and date.fromisoformat(row[key] + "-01").isoformat()[:7] == row[key]
+
+    try:
+        if name == "transactions":
+            return (positive("amount") and row.get("type") in ("Expense", "Income")
+                    and text("category") and text("paymentMode") and isinstance(row.get("description"), str)
+                    and text("date") and date.fromisoformat(row["date"]).isoformat() == row["date"])
+        if name == "monthlyBalances":
+            return month("month") and number("startBalance") and number("endBalance")
+        if name == "bankAccounts":
+            return text("bankName") and text("accountName")
+        if not text("name"):
+            return False
+        if name == "creditCards":
+            return (text("shortName") and text("bank") and isinstance(row.get("last4"), str)
+                    and positive("limit") and type(row.get("statementDay")) is int and 1 <= row["statementDay"] <= 31)
+        if name == "investments":
+            return (row.get("type") in ("mutual_fund", "fd", "stock", "pf")
+                    and number("investedAmount") and row["investedAmount"] >= 0
+                    and (row.get("currentValue") is None or (number("currentValue") and row["currentValue"] >= 0)))
+        if name == "recurringPayments":
+            duration = row.get("durationMonths")
+            return (positive("amount") and text("paymentMode") and (not row.get("startMonth") or month("startMonth"))
+                    and (duration is None or (type(duration) is int and duration > 0))
+                    and (row.get("billingType") != "total_split" or
+                         (duration is not None and positive("totalAmount") and month("startMonth"))))
+        if name == "loans":
+            return (number("currentPrincipal") and row["currentPrincipal"] >= 0
+                    and number("interestRate") and row["interestRate"] >= 0 and positive("monthlyPayment"))
+        return name == "paymentMethods"
+    except ValueError:
+        return False
 
 
 def write_records(db: sqlite3.Connection, data: dict) -> None:
@@ -471,15 +534,18 @@ class BruFinHandler(BaseHTTPRequestHandler):
                 if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item["id"].strip():
                     json_response(self, 400, {"error": f"Every {name} item must have an id"})
                     return
-                if item["id"] in seen:
+                if not valid_record(name, item):
+                    json_response(self, 400, {"error": f"Invalid record in {name}"})
+                    return
+                if item["id"].strip() in seen:
                     json_response(self, 400, {"error": f"Duplicate id in {name}"})
                     return
-                seen.add(item["id"])
+                seen.add(item["id"].strip())
         for name in ("expenseCategories", "incomeCategories"):
             if not data[name] or any(not isinstance(item, str) or not item.strip() for item in data[name]):
                 json_response(self, 400, {"error": f"{name} must contain non-empty category names"})
                 return
-            if len(set(data[name])) != len(data[name]):
+            if len({item.strip() for item in data[name]}) != len(data[name]):
                 json_response(self, 400, {"error": f"Duplicate category in {name}"})
                 return
         try:
@@ -509,8 +575,12 @@ class BruFinHandler(BaseHTTPRequestHandler):
                 (next_revision, data["monthlyTarget"], now),
             )
             db.execute("INSERT INTO mutations(mutation_id, revision, created_at) VALUES (?, ?, ?)", (mutation_id, next_revision, now))
-            db.execute("COMMIT")
             state = read_state(db)
+            if not same_records(data, state["data"]):
+                db.execute("ROLLBACK")
+                json_response(self, 500, {"error": "Storage verification failed. Previous revision retained."})
+                return
+            db.execute("COMMIT")
         json_response(self, 200, state)
 
     def serve_web(self, request_path: str, head_only: bool = False) -> None:
@@ -536,7 +606,7 @@ class BruFinHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        if candidate.name == "index.html":
+        if candidate.name in ("index.html", "version.json", "sw.js"):
             self.send_header("Cache-Control", "no-cache")
         else:
             self.send_header("Cache-Control", "public, max-age=31536000, immutable")

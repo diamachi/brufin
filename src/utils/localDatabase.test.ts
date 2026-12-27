@@ -61,7 +61,10 @@ describe('local IndexedDB and historical data import', () => {
     expect(values.has('brufin_transactions_v2')).toBe(false);
 
     const updated = [{ ...legacyTransaction, description: 'Updated coffee' }];
-    await database.saveLocalDatabaseSections({ transactions: updated });
+    const saving = database.saveLocalDatabaseSections({ transactions: updated });
+    expect(database.hasPendingWrites()).toBe(true);
+    await saving;
+    expect(database.hasPendingWrites()).toBe(false);
     expect(database.getLocalDatabaseData().transactions).toEqual(updated);
     const persistedRows = await new Promise<unknown>((resolve, reject) => {
       const openRequest = indexedDB.open('brufin-local', 3);

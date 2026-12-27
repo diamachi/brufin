@@ -19,7 +19,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || request.headers.has('Authorization') ||
+  if (request.method !== 'GET' || request.cache === 'no-store' || request.headers.has('Authorization') ||
       url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
   const page = request.mode === 'navigate' && (url.pathname === scope.pathname || url.pathname === scope.pathname + 'index.html');
   if (!page && !shellPaths.has(url.pathname) && !url.pathname.startsWith(scope.pathname + 'assets/')) return;
@@ -33,7 +33,7 @@ self.addEventListener('fetch', event => {
     }
     let response;
     try {
-      response = await fetch(request);
+      response = page ? await fetch(request, { cache: 'no-cache' }) : await fetch(request);
     } catch (error) {
       if (page) return (await cache.match(key)) || Response.error();
       throw error;

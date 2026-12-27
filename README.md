@@ -85,7 +85,7 @@ By default, BruFin works locally without an account or server. Financial records
 
 ## Get BruFin
 
-The current release is **v0.9.0** (`versionCode` 18).
+The current release is **v0.9.1** (`versionCode` 19).
 
 | Platform | How to get it |
 | --- | --- |
@@ -94,6 +94,14 @@ The current release is **v0.9.0** (`versionCode` 18).
 | **Web demo** | Try the browser demo at [diamachi.github.io/brufin/app](https://diamachi.github.io/brufin/app/). The hosted browser demo keeps changes in memory until refresh or close. It never opens the installed database or syncs. Install the PWA or Android app to start with your own records. |
 | **Web (development)** | Run from source with `npm run dev` — see [Run on the web](#run-on-the-web). |
 | **Web (self-hosted)** | Run the Docker image on a homelab — see [Self-hosting](#self-hosting). |
+
+### Updating the web app
+
+Save any edits and reopen BruFin online to get the first version with update notices. From 0.9.1 onward, the app checks its own host on launch, when you return or reconnect, and every 30 minutes while visible. You can also use **Settings → General → Check for updates**. Choose **Update now** when you are ready to reload. Dismissing the banner leaves the update available in Settings.
+
+Before a manual refresh through **Update now**, BruFin verifies the new files and compares stored records with the open app. If it pauses, export a backup before closing the app and check other tabs for more recent changes. Keep regular private backups using **Settings → Sync & data → Export JSON Backup**.
+
+Keep the app installed and leave site data intact to retain local records. Refreshing the hosted browser demo resets its temporary data. For a self-hosted instance, update the server image first.
 
 ## Run on the web
 
@@ -176,7 +184,7 @@ docker compose up -d --build
 docker compose exec brufin cat /data/api-token
 ```
 
-The container runs as an unprivileged `brufin` user (UID 1000) at runtime. On startup, the container entrypoint automatically fixes ownership of `/data` before dropping privileges, so both the `./data` bind mount and older `brufin-data` volumes work without a manual `chown`. The current release image is `diamachi/brufin:v0.9.0` (also published at `ghcr.io/diamachi/brufin:v0.9.0`).
+The container runs as an unprivileged `brufin` user (UID 1000) at runtime. On startup, the container entrypoint automatically fixes ownership of `/data` before dropping privileges, so both the `./data` bind mount and older `brufin-data` volumes work without a manual `chown`. The current release image is `diamachi/brufin:v0.9.1` (also published at `ghcr.io/diamachi/brufin:v0.9.1`).
 
 BruFin creates a random API token automatically on first start and stores it in the persistent data volume. For a fresh server on a private LAN/VPN, the server-hosted app can claim first-run setup once, so you normally do not need to retrieve or enter the token.
 
@@ -202,7 +210,7 @@ Replace the server container while keeping its existing data storage attached. N
 
 **Portainer**
 
-1. Change only `BRUFIN_IMAGE` in the stack's environment variables to the new tag, for example `diamachi/brufin:v0.9.0` (or `ghcr.io/diamachi/brufin:v0.9.0`). If it is unset, the stack follows `diamachi/brufin:latest`.
+1. Change only `BRUFIN_IMAGE` in the stack's environment variables to the new tag, for example `diamachi/brufin:v0.9.1` (or `ghcr.io/diamachi/brufin:v0.9.1`). If it is unset, the stack follows `diamachi/brufin:latest`.
 2. Redeploy with **Re-pull image and redeploy**, keeping the existing `brufin-data` volume selected. The Compose file does not need editing.
 
 **Docker Compose from source**
@@ -286,7 +294,7 @@ screenshots/               README screenshots (desktop views and mobile dashboar
 
 GitHub Actions checks the project and builds a debug APK on pushes and pull requests to `main`, and can be started manually from the Actions tab. The workflow runs type checking and the database/archive import tests, builds the web assets, syncs Capacitor, compiles the APK, and uploads `brufin-debug-apk` as a 14-day artifact.
 
-Pushing a version tag such as `v0.9.0` runs the release workflow, which builds and publishes a release-signed APK when GitHub Actions is available. To build locally instead, set the four `BRUFIN_RELEASE_*` variables from your private `android/signing/local.env`, then run `./gradlew --no-daemon assembleRelease` from `android/`. The signed APK is written to `android/app/build/outputs/apk/release/app-release.apk`; upload it to the GitHub release page with the matching release notes.
+Pushing a version tag such as `v0.9.1` runs the release workflow, which builds and publishes a release-signed APK when GitHub Actions is available. To build locally instead, set the four `BRUFIN_RELEASE_*` variables from your private `android/signing/local.env`, then run `./gradlew --no-daemon assembleRelease` from `android/`. The signed APK is written to `android/app/build/outputs/apk/release/app-release.apk`; upload it to the GitHub release page with the matching release notes.
 
 The Docker workflow publishes `ghcr.io/diamachi/brufin` on every tag push and mirrors `diamachi/brufin` on Docker Hub when `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` repository secrets are configured.
 

@@ -39,9 +39,9 @@ const investmentFields = {
 
 interface Props {
   investments: InvestmentItem[];
-  onUpdateInvestments: (items: InvestmentItem[]) => void;
+  onUpdateInvestments: (items: InvestmentItem[]) => Promise<boolean>;
   loans?: LoanItem[];
-  onUpdateLoans?: (loans: LoanItem[]) => void;
+  onUpdateLoans?: (loans: LoanItem[]) => Promise<boolean>;
   initialSubTab?: InvestSubTab;
 }
 
@@ -49,7 +49,7 @@ const InvestmentsViewComponent: React.FC<Props> = ({
   investments,
   onUpdateInvestments,
   loans = [],
-  onUpdateLoans = () => {},
+  onUpdateLoans = async () => false,
   initialSubTab = 'investments',
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<InvestSubTab>(initialSubTab);
@@ -91,7 +91,7 @@ const InvestmentsViewComponent: React.FC<Props> = ({
     setIsModalOpen(true);
   };
 
-  const handleSaveInvestment = (e: React.FormEvent) => {
+  const handleSaveInvestment = async (e: React.FormEvent) => {
     e.preventDefault();
     const invNum = parseFloat(formInvested) || 0;
     const currentValue = formCurrent === '' ? invNum : Number(formCurrent);
@@ -114,7 +114,7 @@ const InvestmentsViewComponent: React.FC<Props> = ({
             }
           : i
       );
-      onUpdateInvestments(updated);
+      if (!(await onUpdateInvestments(updated))) return;
     } else {
       const newItem: InvestmentItem = {
         id: `inv_${Date.now()}`,
@@ -127,7 +127,7 @@ const InvestmentsViewComponent: React.FC<Props> = ({
         maturityDate: formMaturity || undefined,
         lastUpdated: getTodayDateString(),
       };
-      onUpdateInvestments([...investments, newItem]);
+      if (!(await onUpdateInvestments([...investments, newItem]))) return;
     }
 
     setIsModalOpen(false);

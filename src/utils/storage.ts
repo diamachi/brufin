@@ -218,7 +218,7 @@ export function loadTransactions(): Transaction[] {
 
 /** Persist transactions through the storage boundary below so callers use the same validation and write path. */
 export function saveTransactions(transactions: Transaction[]): Promise<void> {
-  return saveLocalDatabaseSections({ transactions: transactions || [] });
+  return saveLocalDatabaseSections({ transactions: transactions });
 }
 
 /** Read credit cards from the current local database snapshot or stored preference, applying the fallback defined below. */
@@ -228,7 +228,7 @@ export function loadCreditCards(): CreditCard[] {
 
 /** Persist credit cards through the storage boundary below so callers use the same validation and write path. */
 export function saveCreditCards(cards: CreditCard[]): Promise<void> {
-  return saveLocalDatabaseSections({ creditCards: cards || [] });
+  return saveLocalDatabaseSections({ creditCards: cards });
 }
 
 /** Read recurring payments from the current local database snapshot or stored preference, applying the fallback defined below. */
@@ -238,7 +238,7 @@ export function loadRecurringPayments(): RecurringPayment[] {
 
 /** Persist recurring payments through the storage boundary below so callers use the same validation and write path. */
 export function saveRecurringPayments(recurring: RecurringPayment[]): Promise<void> {
-  return saveLocalDatabaseSections({ recurringPayments: recurring || [] });
+  return saveLocalDatabaseSections({ recurringPayments: recurring });
 }
 
 /** Read monthly target from the current local database snapshot or stored preference, applying the fallback defined below. */
@@ -248,7 +248,7 @@ export function loadMonthlyTarget(): number {
 
 /** Persist monthly target through the storage boundary below so callers use the same validation and write path. */
 export function saveMonthlyTarget(target: number): Promise<void> {
-  return saveLocalDatabaseSections({ monthlyTarget: target || DEFAULT_MONTHLY_TARGET });
+  return saveLocalDatabaseSections({ monthlyTarget: target });
 }
 
 /** Read investments from the current local database snapshot or stored preference, applying the fallback defined below. */
@@ -258,7 +258,7 @@ export function loadInvestments(): InvestmentItem[] {
 
 /** Persist investments through the storage boundary below so callers use the same validation and write path. */
 export function saveInvestments(investments: InvestmentItem[]): Promise<void> {
-  return saveLocalDatabaseSections({ investments: investments || [] });
+  return saveLocalDatabaseSections({ investments: investments });
 }
 
 /** Read loans from the current local database snapshot or stored preference, applying the fallback defined below. */
@@ -268,7 +268,7 @@ export function loadLoans(): LoanItem[] {
 
 /** Persist loans through the storage boundary below so callers use the same validation and write path. */
 export function saveLoans(loans: LoanItem[]): Promise<void> {
-  return saveLocalDatabaseSections({ loans: loans || [] });
+  return saveLocalDatabaseSections({ loans: loans });
 }
 
 /** Read payment methods from the current local database snapshot or stored preference, applying the fallback defined below. */
@@ -278,7 +278,7 @@ export function loadPaymentMethods(): PaymentMethodItem[] {
 
 /** Persist payment methods through the storage boundary below so callers use the same validation and write path. */
 export function savePaymentMethods(methods: PaymentMethodItem[]): Promise<void> {
-  return saveLocalDatabaseSections({ paymentMethods: methods || DEFAULT_BASE_PAYMENT_MODES });
+  return saveLocalDatabaseSections({ paymentMethods: methods });
 }
 
 /** Read expense categories from the current local database snapshot or stored preference, applying the fallback defined below. */
@@ -308,7 +308,7 @@ export function loadBankAccounts(): BankAccount[] {
 
 /** Persist bank accounts through the storage boundary below so callers use the same validation and write path. */
 export function saveBankAccounts(accounts: BankAccount[]): Promise<void> {
-  return saveLocalDatabaseSections({ bankAccounts: accounts || [] });
+  return saveLocalDatabaseSections({ bankAccounts: accounts });
 }
 
 /** Read monthly balances from the current local database snapshot or stored preference, applying the fallback defined below. */
