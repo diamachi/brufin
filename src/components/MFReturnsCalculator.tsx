@@ -76,10 +76,11 @@ export const MFReturnsCalculator: React.FC<Props> = ({ onInvestNow, className = 
         <div className="flex self-start rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] p-1 sm:self-auto">
           <button
             type="button"
+            aria-pressed={calcType === 'lumpsum'}
             onClick={() => setCalcType('lumpsum')}
             className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
               calcType === 'lumpsum'
-                ? 'brufin-selected'
+                ? 'border-transparent bg-[var(--brufin-accent-bg)] text-white'
                 : 'border-transparent text-slate-500 dark:text-[var(--brufin-muted-on-dark)] hover:text-slate-800 dark:hover:text-[var(--brufin-on-dark)]'
             }`}
           >
@@ -87,10 +88,11 @@ export const MFReturnsCalculator: React.FC<Props> = ({ onInvestNow, className = 
           </button>
           <button
             type="button"
+            aria-pressed={calcType === 'sip'}
             onClick={() => setCalcType('sip')}
             className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
               calcType === 'sip'
-                ? 'brufin-selected'
+                ? 'border-transparent bg-[var(--brufin-accent-bg)] text-white'
                 : 'border-transparent text-slate-500 dark:text-[var(--brufin-muted-on-dark)] hover:text-slate-800 dark:hover:text-[var(--brufin-on-dark)]'
             }`}
           >
@@ -111,6 +113,7 @@ export const MFReturnsCalculator: React.FC<Props> = ({ onInvestNow, className = 
               <div className="flex items-center px-3 py-1 rounded-lg bg-[var(--brufin-accent-soft)]/30 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] text-[var(--brufin-accent-deep)] dark:text-[var(--brufin-accent-ink)] font-extrabold text-sm">
                 <span className="mr-1">₹</span>
                 <input
+                  aria-label={calcType === 'sip' ? 'Monthly investment in rupees' : 'Total investment in rupees'}
                   type="number"
                   value={totalInvestment}
                   onChange={(e) => setTotalInvestment(Math.max(500, parseFloat(e.target.value) || 0))}
@@ -119,6 +122,7 @@ export const MFReturnsCalculator: React.FC<Props> = ({ onInvestNow, className = 
               </div>
             </div>
             <input
+              aria-label={calcType === 'sip' ? 'Monthly investment in rupees' : 'Total investment in rupees'}
               type="range"
               min="500"
               max={calcType === 'sip' ? 100000 : 1000000}
@@ -137,6 +141,7 @@ export const MFReturnsCalculator: React.FC<Props> = ({ onInvestNow, className = 
               </span>
               <div className="flex items-center px-3 py-1 rounded-lg bg-[var(--brufin-accent-soft)]/30 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] text-[var(--brufin-accent-deep)] dark:text-[var(--brufin-accent-ink)] font-extrabold text-sm">
                 <input
+                  aria-label="Expected annual return in percent"
                   type="number"
                   step="0.5"
                   value={expectedRate}
@@ -147,6 +152,7 @@ export const MFReturnsCalculator: React.FC<Props> = ({ onInvestNow, className = 
               </div>
             </div>
             <input
+              aria-label="Expected annual return in percent"
               type="range"
               min="1"
               max="30"
@@ -163,6 +169,7 @@ export const MFReturnsCalculator: React.FC<Props> = ({ onInvestNow, className = 
               <span className="font-semibold text-slate-700 dark:text-[var(--brufin-accent-ink)]">Time period</span>
               <div className="flex items-center px-3 py-1 rounded-lg bg-[var(--brufin-accent-soft)]/30 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] text-[var(--brufin-accent-deep)] dark:text-[var(--brufin-accent-ink)] font-extrabold text-sm">
                 <input
+                  aria-label="Time period in years"
                   type="number"
                   value={timePeriod}
                   onChange={(e) => setTimePeriod(Math.max(1, parseInt(e.target.value) || 1))}
@@ -172,6 +179,7 @@ export const MFReturnsCalculator: React.FC<Props> = ({ onInvestNow, className = 
               </div>
             </div>
             <input
+              aria-label="Time period in years"
               type="range"
               min="1"
               max="35"

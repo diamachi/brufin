@@ -70,7 +70,7 @@ import { PageHelpModal } from './components/PageHelpModal';
 const OnboardingModal = React.lazy(() => import('./components/OnboardingModal').then((module) => ({ default: module.OnboardingModal })));
 const GuidedTour = React.lazy(() => import('./components/GuidedTour').then((module) => ({ default: module.GuidedTour })));
 import { InstallGuide } from './components/InstallGuide';
-import { HOSTED_DEMO_ONLY, consumeInstallQueryParam, isIOSDevice, isIOSInstallRequest, isStandalonePwa } from './utils/installMode';
+import { browserDemoOnly, consumeInstallQueryParam, isIOSDevice, isIOSInstallRequest } from './utils/installMode';
 
 const VIEW_TITLES: Record<ViewTab, string> = {
   dashboard: 'Dashboard',
@@ -85,61 +85,24 @@ export const App: React.FC = () => {
   const { theme, setTheme, colorPalette, setColorPalette, appScale, updateAppScale } = useTheme();
   const { toast, showToast, dismiss } = useToast();
 
-  const [isStandalone] = useState<boolean>(() => isStandalonePwa());
-  const browserDemoOnly = HOSTED_DEMO_ONLY && !isStandalone;
 
   // Onboarding & Demo Mode state
   const [hasOnboarded, setHasOnboarded] = useState<boolean>(() => (browserDemoOnly ? true : hasUserOnboarded()));
   const [isDemoMode, setIsDemoMode] = useState<boolean>(() => (browserDemoOnly ? true : isDemoModeActive()));
-  const [browserDemoReady, setBrowserDemoReady] = useState<boolean>(() => !browserDemoOnly || isDemoModeActive());
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [shouldStartTour, setShouldStartTour] = useState<boolean>(() => !browserDemoOnly && hasUserOnboarded() && !hasSeenGuidedTour());
   const [showTourOnNextLaunch, setShowTourOnNextLaunch] = useState<boolean>(() => !browserDemoOnly && !hasSeenGuidedTour());
   const [isInstallGuideOpen, setIsInstallGuideOpen] = useState(false);
   const [installGuideIOS, setInstallGuideIOS] = useState<boolean>(() => isIOSInstallRequest() || isIOSDevice());
 
-  // Browser tabs are demo-only. Personal data is reserved for the installed app.
-  useEffect(() => {
-    if (!browserDemoOnly || browserDemoReady) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const data = await loadDemoDataset();
-        if (cancelled) return;
-        setTransactions(data.transactions);
-        setCreditCards(data.creditCards);
-        setRecurringPayments(data.recurringPayments);
-        setMonthlyTarget(data.monthlyTarget);
-        setInvestments(data.investments);
-        setLoans(data.loans);
-        setMonthlyBalances(data.monthlyBalances);
-        setPaymentMethods(loadPaymentMethods());
-        setExpenseCategories(loadExpenseCategories());
-        setIncomeCategories(loadIncomeCategories());
-        setIsDemoMode(true);
-        setHasOnboarded(true);
-        setShouldStartTour(false);
-        setShowTourOnNextLaunch(false);
-      } catch (error) {
-        console.error(error);
-        showToast('Could not load the demo dataset.');
-      } finally {
-        if (!cancelled) setBrowserDemoReady(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [browserDemoOnly, browserDemoReady]);
-
   // Opening the app from the landing page's iOS button shows the Home Screen guide.
   useEffect(() => {
-    if (!HOSTED_DEMO_ONLY || isStandalone) return;
+    if (!browserDemoOnly) return;
     if (consumeInstallQueryParam()) {
       setInstallGuideIOS(true);
       setIsInstallGuideOpen(true);
     }
-  }, [isStandalone]);
+  }, []);
 
   const {
     transactions, setTransactions,
@@ -272,7 +235,7 @@ export const App: React.FC = () => {
     // 1. Check Start of Month: Days 1 to 5
     if (currentDay <= 5) {
       const promptId = `prompt_start_${currentMonthKey}`;
-      if (!dismissed.includes(promptId) && (!currentBal.exists || currentBal.startBalance <= 0)) {
+      if (!dismissed.includes(promptId) && !currentBal.hasStart) {
         setBalancePromptMonthKey(currentMonthKey);
         setBalancePromptMode('start_of_month');
         setIsBalancePromptOpen(true);
@@ -283,7 +246,7 @@ export const App: React.FC = () => {
     // 2. Check End of Month: Last 4 days (daysLeft <= 4)
     if (daysLeft <= 4) {
       const promptId = `prompt_end_${currentMonthKey}`;
-      if (!dismissed.includes(promptId) && (!currentBal.exists || currentBal.endBalance <= 0)) {
+      if (!dismissed.includes(promptId) && !currentBal.hasEnd) {
         setBalancePromptMonthKey(currentMonthKey);
         setBalancePromptMode('end_of_month');
         setIsBalancePromptOpen(true);
@@ -785,15 +748,12 @@ export const App: React.FC = () => {
         {/* Demo Mode Notice Banner */}
         {isDemoMode && (
           <div className="bg-gradient-to-r from-[#FDF4E7] via-[#FFF8F3] to-[#FDF4E7] dark:from-[var(--brufin-surface-alt)] dark:via-[#202328] dark:to-[var(--brufin-surface-alt)] border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] px-4 py-2 flex items-center justify-between gap-2.5 text-xs animate-fadeIn">
-            <div className="flex items-center space-x-2 truncate">
-              <span className="text-sm">☕</span>
-              <span className="font-bold text-[var(--brufin-accent-ink)]">Demo Mode:</span>
-              <span className="hidden sm:inline text-slate-600 dark:text-slate-300 text-xs truncate">
-                Previewing sample records
-              </span>
-              <span className="sm:hidden text-slate-600 dark:text-slate-300 text-xs truncate">
-                Sample data
-              </span>
+            <div className="flex min-w-0 items-center gap-2">
+              <span aria-hidden="true" className="text-sm">☕</span>
+              <p className="text-slate-600 dark:text-slate-300">
+                <strong className="text-[var(--brufin-accent-ink)]">Demo</strong>
+                {browserDemoOnly ? ' · Resets on refresh' : ' · Sample records'}
+              </p>
             </div>
             {browserDemoOnly ? (
               <button

@@ -7,7 +7,8 @@ import { Capacitor } from '@capacitor/core';
 import App from './App';
 import './index.css';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { initializeLocalDatabase } from './utils/storage';
+import { browserDemoOnly } from './utils/installMode';
+import { initializeLocalDatabase, loadDemoDataset } from './utils/storage';
 
 // Immediately initialize safe area insets for Android/mobile devices
 if (typeof window !== 'undefined') {
@@ -38,9 +39,10 @@ const renderStartupMessage = (message: string, canRetry: boolean) => root.render
 );
 
 const bootApp = async () => {
-  renderStartupMessage('Opening your private on-device database…', false);
+  if (!browserDemoOnly) renderStartupMessage('Opening your private on-device database…', false);
   try {
     await initializeLocalDatabase();
+    if (browserDemoOnly) await loadDemoDataset();
     root.render(
       <React.StrictMode>
         <ErrorBoundary>

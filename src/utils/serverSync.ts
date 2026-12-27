@@ -1,3 +1,4 @@
+import { browserDemoOnly } from './installMode';
 /**
  * Optional server synchronization: tracks the common revision, merges local and remote snapshots, and preserves unresolved conflicts for user choice. Standalone use does not require this module to contact a server.
  */
@@ -119,6 +120,7 @@ function assertHttpServerAllowed(serverUrl: string): void {
 }
 
 function parseConfig(): ServerSyncConfig | null {
+  if (browserDemoOnly) return null;
   try {
     const raw = localStorage.getItem(CONFIG_KEY);
     if (!raw) return null;
@@ -347,6 +349,7 @@ export async function configureServerSync(
   tokenInput: string,
   strategy: 'server' | 'device'
 ): Promise<void> {
+  if (browserDemoOnly) throw new Error('Sync is unavailable in the browser demo.');
   const serverUrl = serverUrlInput.trim().replace(/\/+$/, '');
   const token = tokenInput.trim();
   if (!/^https?:\/\//i.test(serverUrl)) throw new Error('Enter a server URL beginning with http:// or https://');
@@ -506,6 +509,7 @@ export async function resolveServerSyncConflict(conflictId: string, choice: 'loc
 
 /** Subscribe to local data and connectivity changes, debouncing writes and retrying synchronization after reconnection. */
 export function startServerSyncMonitor() {
+  if (browserDemoOnly) return;
   if (monitorStarted || typeof window === 'undefined') return;
   monitorStarted = true;
   const onChange = () => {

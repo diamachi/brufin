@@ -34,6 +34,7 @@ import { exportDatabaseJSON, exportTransactionsCSV, APP_SCALE_PRESETS } from '..
 import { DEFAULT_BASE_PAYMENT_MODES, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../utils/categories';
 import type { TransactionCategoryType } from '../utils/categories';
 import { CategoryIcon } from './CategoryIcon';
+import { browserDemoOnly } from '../utils/installMode';
 import { ServerSyncPanel } from './ServerSyncPanel';
 import type { ServerSyncStatus } from '../utils/serverSync';
 import { useModalDialog } from '../hooks/useModalDialog';
@@ -91,7 +92,7 @@ const SECTION_TABS: { id: SettingsSection; label: string }[] = [
   { id: 'general', label: 'General' },
   { id: 'budget', label: 'Budget & categories' },
   { id: 'payment', label: 'Payment & bills' },
-  { id: 'data', label: 'Sync & data' },
+  ...(browserDemoOnly ? [] : [{ id: 'data' as const, label: 'Sync & data' }]),
 ];
 
 export const SettingsModal: React.FC<Props> = ({
@@ -620,7 +621,7 @@ export const SettingsModal: React.FC<Props> = ({
                   <div className="min-w-0">
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Preview</p>
                     <p className="mt-0.5 break-words text-xs font-semibold text-slate-700 dark:text-slate-200">
-                      ₹17,153 free to spend · 29 days left
+                      ₹17,153 budget remaining · 29 days left
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
@@ -1044,7 +1045,7 @@ export const SettingsModal: React.FC<Props> = ({
             </>
           )}
 
-          {activeSection === 'data' && (
+          {!browserDemoOnly && activeSection === 'data' && (
             <>
               <ServerSyncPanel
                 status={serverSyncStatus}

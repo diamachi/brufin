@@ -14,8 +14,7 @@ export function isStandalonePwa(): boolean {
   const iosStandalone = (window.navigator as NavigatorWithStandalone).standalone === true;
   const media = typeof window.matchMedia === 'function';
   const displayMode = media
-    ? window.matchMedia('(display-mode: standalone)').matches ||
-      window.matchMedia('(display-mode: fullscreen)').matches
+    ? window.matchMedia('(display-mode: standalone)').matches
     : false;
   return iosStandalone || displayMode;
 }
@@ -45,3 +44,6 @@ export function consumeInstallQueryParam(): boolean {
   window.history.replaceState(null, '', nextUrl);
   return true;
 }
+
+// Decide once at startup, before opening any persistent storage or starting sync.
+export const browserDemoOnly = HOSTED_DEMO_ONLY && !isStandalonePwa();

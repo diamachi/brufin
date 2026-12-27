@@ -89,6 +89,9 @@ export interface MonthlyAccountBalance {
   month: string; // YYYY-MM
   startBalance: number;
   endBalance: number;
+  // Older records used 0 for both empty fields and recorded zeroes.
+  hasStart?: boolean;
+  hasEnd?: boolean;
   notes?: string;
   accountId?: string; // Optional for backwards compatibility
 }

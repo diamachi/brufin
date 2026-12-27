@@ -1,3 +1,4 @@
+import { preferences } from '../utils/preferences';
 /**
  * Persisted appearance preferences: theme, color palette, and display scale.
  */
@@ -29,10 +30,10 @@ function withTransitionsSuppressed(apply: () => void) {
 
 export function useTheme() {
   const [theme, setThemeState] = useState<Theme>(() => {
-    try { return localStorage.getItem('brufin_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
+    try { return preferences.getItem('brufin_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
   });
   const [colorPalette, setColorPaletteState] = useState<ColorPalette>(() => {
-    try { return localStorage.getItem('brufin_color_palette') === 'monochrome' ? 'monochrome' : 'standard'; } catch { return 'standard'; }
+    try { return preferences.getItem('brufin_color_palette') === 'monochrome' ? 'monochrome' : 'standard'; } catch { return 'standard'; }
   });
   const [appScale, setAppScale] = useState<number>(() => loadAppScale());
   const themeRef = useRef(theme);
@@ -71,14 +72,14 @@ export function useTheme() {
       root.classList.remove('dark');
       root.classList.add('light');
     }
-    try { localStorage.setItem('brufin_theme', theme); } catch { /* Keep the theme active for this session. */ }
+    try { preferences.setItem('brufin_theme', theme); } catch { /* Keep the theme active for this session. */ }
     // Keep the browser/status-bar chrome in sync with the active theme (iOS PWA).
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', 'var(--brufin-canvas)');
   }, [theme]);
 
   useEffect(() => {
     document.documentElement.dataset.palette = colorPalette;
-    try { localStorage.setItem('brufin_color_palette', colorPalette); } catch { /* Keep the palette active for this session. */ }
+    try { preferences.setItem('brufin_color_palette', colorPalette); } catch { /* Keep the palette active for this session. */ }
   }, [colorPalette]);
 
   useEffect(() => {

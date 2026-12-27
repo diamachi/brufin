@@ -25,7 +25,7 @@
   --color-slate-100: #F1E6DA;
   --color-slate-200: #E6D6C5;
   --color-slate-300: #D2BEAA;
-  --color-slate-400: #746558;
+  --color-slate-400: #695B50;
   --color-slate-500: #6A5C50;
   --color-slate-600: #5B4D42;
   --color-slate-700: #493D34;
@@ -50,9 +50,9 @@
   --brufin-accent-active: #9F3E28;
   --brufin-accent-deep: #8F3724;
   --brufin-accent-deep-bg: #7A2F1E;
-  --brufin-accent-selected: #F6E2D5;
+  --brufin-accent-selected: #F5D7C8;
   --brufin-accent-on: #FCF5ED;
-  --brufin-positive-ink: #047857;
+  --brufin-positive-ink: #03694E;
   --brufin-positive-soft: #EAF5EE;
   --brufin-positive-border: #B5DCC7;
   --brufin-warm-soft: #F8EFE4;
@@ -197,11 +197,29 @@ html.brufin-switching-appearance *::after {
   transition: none !important;
 }
 
+.investment-tab {
+  color: var(--color-slate-600);
+}
+.dark .investment-tab {
+  color: var(--brufin-muted-on-dark);
+}
+.investment-tab[aria-pressed="false"]:hover {
+  background: var(--brufin-surface-alt);
+}
+.investment-tab[aria-pressed="true"] {
+  background: var(--brufin-accent-bg);
+  color: #fff;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 14%);
+}
+.investment-tab[aria-pressed="true"] svg {
+  stroke-width: 3;
+}
+
 /* Calm selected state shared by tabs, segmented toggles, and filter pills. */
 .brufin-selected {
   background-color: var(--brufin-accent-selected);
   color: var(--brufin-accent-ink);
-  border-color: color-mix(in srgb, var(--brufin-accent-border) 55%, transparent);
+  border-color: color-mix(in srgb, var(--brufin-accent-border) 85%, transparent);
   transition: background-color 0.22s ease, color 0.22s ease, border-color 0.22s ease;
 }
 .dark .brufin-selected {

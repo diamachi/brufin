@@ -1,6 +1,7 @@
 /**
  * Local persistence boundary: maintains an in-memory snapshot backed by IndexedDB. Writes are serialized so overlapping UI updates cannot reorder database commits.
  */
+import { browserDemoOnly } from './installMode';
 import {
   Transaction,
   CreditCard,
@@ -201,6 +202,10 @@ async function writeSectionsDirect(
 /** Hydrate the in-memory snapshot from IndexedDB, importing supported legacy values before exposing the database to the UI. */
 export async function initializeLocalDatabase(): Promise<void> {
   if (isInitialized) return;
+  if (browserDemoOnly) {
+    isInitialized = true;
+    return;
+  }
   const database = await openDatabase();
   const readTransaction = database.transaction([SECTION_STORE, TRANSACTIONS_STORE], 'readonly');
   const sectionRequest = readTransaction.objectStore(SECTION_STORE).getAll() as IDBRequest<StoredSection[]>;
@@ -269,8 +274,10 @@ export function saveLocalDatabaseSections(updates: LocalDatabaseUpdates): Promis
   ) as LocalDatabaseUpdates;
 
   const operation = writeQueue.then(async () => {
-    const database = await openDatabase();
-    await writeSectionsDirect(database, normalized, cachedData.transactions);
+    if (!browserDemoOnly) {
+      const database = await openDatabase();
+      await writeSectionsDirect(database, normalized, cachedData.transactions);
+    }
     cachedData = { ...cachedData, ...normalized };
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('brufin:data-changed'));
   });
@@ -283,6 +290,7 @@ export function replaceLocalDatabaseData(data: LocalDatabaseData): Promise<void>
 }
 
 export async function loadSyncMetadata<T>(key: string): Promise<T | null> {
+  if (browserDemoOnly) return null;
   const database = await openDatabase();
   const transaction = database.transaction(SYNC_STORE, 'readonly');
   const request = transaction.objectStore(SYNC_STORE).get(key) as IDBRequest<{ key: string; value: T } | undefined>;
@@ -293,6 +301,7 @@ export async function loadSyncMetadata<T>(key: string): Promise<T | null> {
 }
 
 export async function saveSyncMetadata<T>(key: string, value: T): Promise<void> {
+  if (browserDemoOnly) return;
   const database = await openDatabase();
   const transaction = database.transaction(SYNC_STORE, 'readwrite');
   transaction.objectStore(SYNC_STORE).put({ key, value });

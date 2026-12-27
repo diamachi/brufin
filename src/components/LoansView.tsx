@@ -218,6 +218,7 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
             {loans.map((l) => (
               <button
                 key={l.id}
+                aria-pressed={l.id === activeLoan?.id}
                 onClick={() => setSelectedLoanId(l.id)}
                 className={`px-3.5 py-2 rounded-2xl text-xs font-bold transition-all border shrink-0 flex items-center gap-2 ${
                   l.id === activeLoan?.id
@@ -226,7 +227,7 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
                 }`}
               >
                 <span>{l.name}</span>
-                <span className="text-xs font-normal opacity-75">({formatINR(l.currentPrincipal)})</span>
+                <span className="text-xs font-medium">({formatINR(l.currentPrincipal)})</span>
               </button>
             ))}
           </div>
@@ -242,6 +243,7 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
                   </p>
                 </div>
                 <button
+                  aria-label={`Edit ${activeLoan.name}`}
                   onClick={() => handleOpenEdit(activeLoan)}
                   className="p-2 rounded-xl bg-slate-100 dark:bg-[var(--brufin-surface-alt)] hover:bg-slate-200 dark:hover:bg-[var(--brufin-hover-dark)] text-slate-600 dark:text-[var(--brufin-accent-ink)] transition-colors"
                 >
@@ -285,6 +287,7 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
 
                     <div className="space-y-1.5">
                       <input
+                        aria-label="Extra monthly repayment in rupees"
                         type="range"
                         min="0"
                         max="15000"

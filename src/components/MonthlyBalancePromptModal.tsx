@@ -16,7 +16,7 @@ interface Props {
   monthKey: string; // YYYY-MM
   mode?: BalancePromptMode;
   monthlyBalances: MonthlyAccountBalance[];
-  onSaveBalance: (monthKey: string, startBalance: number, endBalance: number, notes?: string) => void;
+  onSaveBalance: (monthKey: string, startBalance: number | null, endBalance: number | null, notes?: string) => void;
   onDisablePrompts?: () => void;
 }
 
@@ -38,21 +38,21 @@ export const MonthlyBalancePromptModal: React.FC<Props> = ({
 
   useEffect(() => {
     if (isOpen) {
-      setStartInput(current.startBalance ? current.startBalance.toString() : '');
-      setEndInput(current.endBalance ? current.endBalance.toString() : '');
+      setStartInput(current.hasStart ? current.startBalance.toString() : '');
+      setEndInput(current.hasEnd ? current.endBalance.toString() : '');
       setNotes(current.notes || '');
       setError('');
     }
-  }, [isOpen, monthKey, current.startBalance, current.endBalance, current.notes]);
+  }, [isOpen, monthKey, current.startBalance, current.endBalance, current.hasStart, current.hasEnd, current.notes]);
 
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const s = parseFloat(startInput) || 0;
-    const end = parseFloat(endInput) || 0;
+    const s = startInput === '' ? null : Number(startInput);
+    const end = endInput === '' ? null : Number(endInput);
 
-    if (s <= 0 && end <= 0) {
+    if (s === null && end === null) {
       setError('Please enter at least a starting or ending balance');
       return;
     }
@@ -86,7 +86,7 @@ export const MonthlyBalancePromptModal: React.FC<Props> = ({
     }
   };
 
-  const diff = (parseFloat(endInput) || 0) - (parseFloat(startInput) || 0);
+  const diff = (endInput === '' ? null : Number(endInput)) - (startInput === '' ? null : Number(startInput));
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 animate-fadeIn">
@@ -154,7 +154,7 @@ export const MonthlyBalancePromptModal: React.FC<Props> = ({
             <div className="relative">
               <span className="absolute left-3.5 top-2.5 text-xs font-bold text-slate-400">₹</span>
               <input
-                type="number"
+                type="number" step="0.01"
                 placeholder="e.g. 150000"
                 value={startInput}
                 onChange={(e) => {
@@ -184,7 +184,7 @@ export const MonthlyBalancePromptModal: React.FC<Props> = ({
             <div className="relative">
               <span className="absolute left-3.5 top-2.5 text-xs font-bold text-slate-400">₹</span>
               <input
-                type="number"
+                type="number" step="0.01"
                 placeholder="e.g. 175000"
                 value={endInput}
                 onChange={(e) => {

@@ -91,7 +91,7 @@ The current release is **v0.8.3** (`versionCode` 17).
 | --- | --- |
 | **Android** | Download the signed APK from [GitHub Releases](https://github.com/diamachi/brufin/releases) and install it over the existing app. |
 | **iOS (web app)** | Open [diamachi.github.io/brufin](https://diamachi.github.io/brufin/) on your iPhone, tap **For iOS · Add to Home Screen**, and follow the Safari guide. It runs as an installed PWA with data stored on your iPhone. |
-| **Web demo** | Try the browser demo at [diamachi.github.io/brufin/app](https://diamachi.github.io/brufin/app/). Browser tabs are demo-only; install the PWA or Android app to store personal records. |
+| **Web demo** | Try the browser demo at [diamachi.github.io/brufin/app](https://diamachi.github.io/brufin/app/). The hosted browser demo keeps changes in memory until refresh or close. It never opens the installed database or syncs. Install the PWA or Android app to start with your own records. |
 | **Web (development)** | Run from source with `npm run dev` — see [Run on the web](#run-on-the-web). |
 | **Web (self-hosted)** | Run the Docker image on a homelab — see [Self-hosting](#self-hosting). |
 

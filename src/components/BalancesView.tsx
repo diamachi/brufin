@@ -42,8 +42,8 @@ const BalancesViewComponent: React.FC<Props> = ({
     return getUnifiedMonthlyBalance(monthlyBalances, activeMonth);
   }, [monthlyBalances, activeMonth]);
 
-  const activeDiff = activeBal.endBalance - activeBal.startBalance;
-  const activePct = activeBal.startBalance > 0 ? (activeDiff / activeBal.startBalance) * 100 : 0;
+  const activeDiff = activeBal.difference;
+  const activePct = activeDiff !== null && activeBal.startBalance > 0 ? (activeDiff / activeBal.startBalance) * 100 : null;
 
   // Multi-month history list (sorted descending by month)
   const allMonths = useMemo(() => {
@@ -51,17 +51,7 @@ const BalancesViewComponent: React.FC<Props> = ({
     if (!monthSet.includes(activeMonth)) monthSet.push(activeMonth);
     return monthSet.sort().reverse().map((m) => {
       const b = getUnifiedMonthlyBalance(monthlyBalances, m);
-      const diff = b.endBalance - b.startBalance;
-      const pct = b.startBalance > 0 ? (diff / b.startBalance) * 100 : 0;
-      return {
-        month: m,
-        startBalance: b.startBalance,
-        endBalance: b.endBalance,
-        difference: diff,
-        percentChange: pct,
-        notes: b.notes,
-        isPositive: diff >= 0,
-      };
+      return { ...b, month: m, isPositive: b.difference !== null && b.difference >= 0 };
     });
   }, [monthlyBalances, activeMonth]);
 
@@ -69,8 +59,8 @@ const BalancesViewComponent: React.FC<Props> = ({
   const handleOpenEdit = (m: string) => {
     setTargetMonth(m);
     const existing = getUnifiedMonthlyBalance(monthlyBalances, m);
-    setInputStart(existing.startBalance ? existing.startBalance.toString() : '');
-    setInputEnd(existing.endBalance ? existing.endBalance.toString() : '');
+    setInputStart(existing.hasStart ? existing.startBalance.toString() : '');
+    setInputEnd(existing.hasEnd ? existing.endBalance.toString() : '');
     setInputNotes(existing.notes || '');
     setIsEditModalOpen(true);
   };
@@ -78,8 +68,8 @@ const BalancesViewComponent: React.FC<Props> = ({
   // Save monthly balance
   const handleSaveBalance = (e: React.FormEvent) => {
     e.preventDefault();
-    const s = parseFloat(inputStart) || 0;
-    const end = parseFloat(inputEnd) || 0;
+    const s = inputStart === '' ? null : Number(inputStart);
+    const end = inputEnd === '' ? null : Number(inputEnd);
 
     const updated = updateUnifiedMonthlyBalance(monthlyBalances, targetMonth, s, end, inputNotes);
     onUpdateBalances(updated);
@@ -92,7 +82,7 @@ const BalancesViewComponent: React.FC<Props> = ({
       <ScreenSummaryHeader
         icon={Landmark}
         eyebrow={`Bank & Cash Balance · ${formatMonthYear(activeMonth)}`}
-        value={formatINR(activeBal.endBalance || activeBal.startBalance)}
+        value={formatINR(activeBal.current)}
         tone="accent"
         description="Total liquid reserve across banks & cash"
         action={
@@ -113,13 +103,14 @@ const BalancesViewComponent: React.FC<Props> = ({
           <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
             {formatMonthYear(activeMonth)} Cash Flow Snapshot
           </span>
-          <span className={`self-start whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold sm:self-auto ${
+          {activeDiff !== null && <span className={`self-start whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold sm:self-auto ${
             activeDiff >= 0
               ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400'
               : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400'
           }`}>
-            {activeDiff >= 0 ? `+${formatINR(activeDiff)} (+${activePct.toFixed(1)}%)` : `-${formatINR(Math.abs(activeDiff))} (${activePct.toFixed(1)}%)`}
-          </span>
+            {activeDiff >= 0 ? '+' : '-'}{formatINR(Math.abs(activeDiff))}
+            {activePct !== null && ` (${activePct.toFixed(1)}%)`}
+          </span>}
         </div>
 
         <div className="grid grid-cols-2 gap-4 border-t border-[var(--brufin-line)] pt-3">
@@ -128,7 +119,7 @@ const BalancesViewComponent: React.FC<Props> = ({
               Starting (1st of month)
             </span>
             <span className="mt-1 block break-words text-sm font-bold text-slate-900 dark:text-white">
-              {activeBal.startBalance > 0 ? formatINR(activeBal.startBalance) : 'Not recorded'}
+              {activeBal.hasStart ? formatINR(activeBal.startBalance) : 'Not recorded'}
             </span>
           </div>
 
@@ -137,7 +128,7 @@ const BalancesViewComponent: React.FC<Props> = ({
               Ending (End of month)
             </span>
             <span className="mt-1 block break-words text-sm font-bold text-slate-900 dark:text-white">
-              {activeBal.endBalance > 0 ? formatINR(activeBal.endBalance) : (activeBal.startBalance > 0 ? formatINR(activeBal.startBalance) : 'Not recorded')}
+              {activeBal.hasEnd ? formatINR(activeBal.endBalance) : 'Not recorded'}
             </span>
           </div>
         </div>
@@ -180,7 +171,7 @@ const BalancesViewComponent: React.FC<Props> = ({
                   <h4 className="text-xs font-bold text-slate-900 dark:text-white">
                     {formatMonthYear(m.month)}
                   </h4>
-                  {m.difference !== 0 && (
+                  {m.difference !== null && m.difference !== 0 && (
                     <span className={`text-xs font-bold ${
                       m.isPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
                     }`}>
@@ -189,9 +180,9 @@ const BalancesViewComponent: React.FC<Props> = ({
                   )}
                 </div>
                 <div className="flex items-center space-x-2 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  <span>Start: {m.startBalance > 0 ? formatINR(m.startBalance) : '—'}</span>
+                  <span>Start: {m.hasStart ? formatINR(m.startBalance) : '—'}</span>
                   <span>•</span>
-                  <span>End: {m.endBalance > 0 ? formatINR(m.endBalance) : '—'}</span>
+                  <span>End: {m.hasEnd ? formatINR(m.endBalance) : '—'}</span>
                 </div>
                 {m.notes && (
                   <p className="mt-0.5 line-clamp-2 break-words text-xs italic text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
@@ -252,7 +243,7 @@ const BalancesViewComponent: React.FC<Props> = ({
                 <div className="relative">
                   <span className="absolute left-3.5 top-2.5 text-xs font-bold text-slate-400">₹</span>
                   <input
-                    type="number"
+                    type="number" step="0.01"
                     placeholder="e.g. 150000"
                     value={inputStart}
                     onChange={(e) => setInputStart(e.target.value)}
@@ -268,7 +259,7 @@ const BalancesViewComponent: React.FC<Props> = ({
                 <div className="relative">
                   <span className="absolute left-3.5 top-2.5 text-xs font-bold text-slate-400">₹</span>
                   <input
-                    type="number"
+                    type="number" step="0.01"
                     placeholder="e.g. 175000"
                     value={inputEnd}
                     onChange={(e) => setInputEnd(e.target.value)}

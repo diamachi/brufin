@@ -160,7 +160,7 @@ export function useFinanceData(showToast: ToastFn) {
     showToast('Bank balances updated');
   }, [persistWrite, showToast]);
 
-  const handleSaveUnifiedBalance = useCallback(async (mKey: string, start: number, end: number, notes?: string) => {
+  const handleSaveUnifiedBalance = useCallback(async (mKey: string, start: number | null, end: number | null, notes?: string) => {
     const updated = updateUnifiedMonthlyBalance(monthlyBalances, mKey, start, end, notes);
     if (!(await persistWrite(saveMonthlyBalances(updated)))) return;
     setMonthlyBalances(updated);

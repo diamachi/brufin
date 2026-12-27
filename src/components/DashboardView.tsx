@@ -78,10 +78,8 @@ const DashboardViewComponent: React.FC<Props> = ({
     return getUnifiedMonthlyBalance(monthlyBalances, activeMonthKey);
   }, [monthlyBalances, activeMonthKey]);
 
-  const unifiedDiff = unifiedBal.endBalance - unifiedBal.startBalance;
-  const currentLiquidDisplay = unifiedBal.endBalance > 0
-    ? unifiedBal.endBalance
-    : (unifiedBal.startBalance > 0 ? unifiedBal.startBalance : 0);
+  const unifiedDiff = unifiedBal.difference;
+  const currentLiquidDisplay = unifiedBal.current;
 
   return (
     <div className="dashboard-container space-y-4 animate-fadeIn">
@@ -143,14 +141,14 @@ const DashboardViewComponent: React.FC<Props> = ({
               ? 'No spending yet'
               : isBudgetOvershot
                 ? `Overshot by ${formatINR(Math.abs(remainingBudget))}`
-                : `Free to spend ${formatINR(remainingBudget)}`}
+                : `Budget remaining ${formatINR(remainingBudget)}`}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             {totalExpense === 0
               ? 'Add your first expense to start tracking your budget.'
               : isBudgetOvershot
                 ? `Spending exceeded monthly target of ${formatINR(monthlyTarget)}.`
-                : `${formatINR(remainingBudget)} remaining of ${formatINR(monthlyTarget)} target.`}
+                : `${formatINR(totalExpense)} spent of ${formatINR(monthlyTarget)}. Excludes unpaid bills.`}
           </p>
         </div>
 
@@ -233,7 +231,7 @@ const DashboardViewComponent: React.FC<Props> = ({
                 <h3 className="text-xs font-black text-slate-800 dark:text-white tracking-tight">
                   Bank & Cash Balance
                 </h3>
-                {unifiedBal.exists && unifiedDiff !== 0 && (
+                {unifiedBal.exists && unifiedDiff !== null && unifiedDiff !== 0 && (
                   <span className={`text-xs px-1.5 py-0.2 rounded font-extrabold ${
                     unifiedDiff >= 0
                       ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
@@ -264,7 +262,7 @@ const DashboardViewComponent: React.FC<Props> = ({
               Starting (1st of month)
             </span>
             <span className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5 block">
-              {unifiedBal.startBalance > 0 ? formatINR(unifiedBal.startBalance) : '₹0 (Unset)'}
+              {unifiedBal.hasStart ? formatINR(unifiedBal.startBalance) : 'Not recorded'}
             </span>
           </div>
 
@@ -273,14 +271,14 @@ const DashboardViewComponent: React.FC<Props> = ({
               <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                 Ending / Current
               </span>
-              {unifiedDiff !== 0 && (
+              {unifiedDiff !== null && unifiedDiff !== 0 && (
                 <span className={`text-xs font-bold ${unifiedDiff >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
                   {unifiedDiff >= 0 ? `+${formatINR(unifiedDiff)}` : `-${formatINR(Math.abs(unifiedDiff))}`}
                 </span>
               )}
             </div>
             <span className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5 block">
-              {unifiedBal.endBalance > 0 ? formatINR(unifiedBal.endBalance) : (unifiedBal.startBalance > 0 ? formatINR(unifiedBal.startBalance) : '₹0 (Unset)')}
+              {unifiedBal.hasEnd ? formatINR(unifiedBal.endBalance) : 'Not recorded'}
             </span>
           </div>
         </div>

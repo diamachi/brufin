@@ -1,6 +1,8 @@
+import { preferences } from './preferences';
 /**
  * Application data facade: exposes typed finance reads/writes, preferences, exports, diagnostics, and archiving. Financial records use the local database; lightweight preferences use browser storage.
  */
+import { browserDemoOnly } from './installMode';
 import {
   Transaction,
   CreditCard,
@@ -51,7 +53,7 @@ export function saveDatabaseSections(updates: LocalDatabaseUpdates): Promise<voi
 /** Read app scale from the current local database snapshot or stored preference, applying the fallback defined below. */
 export function loadAppScale(): number {
   try {
-    const val = localStorage.getItem(STORAGE_KEYS.APP_SCALE);
+    const val = preferences.getItem(STORAGE_KEYS.APP_SCALE);
     if (val) {
       const parsed = parseFloat(val);
       if (!isNaN(parsed) && parsed >= 0.8 && parsed <= 1.5) {
@@ -67,7 +69,7 @@ export function loadAppScale(): number {
 /** Persist app scale through the storage boundary below so callers use the same validation and write path. */
 export function saveAppScale(scale: number): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.APP_SCALE, scale.toString());
+    preferences.setItem(STORAGE_KEYS.APP_SCALE, scale.toString());
   } catch (e) {
     console.error('Error saving app scale', e);
   }
@@ -75,7 +77,7 @@ export function saveAppScale(scale: number): void {
 
 export function isDiagnosticsEnabled(): boolean {
   try {
-    const val = localStorage.getItem(STORAGE_KEYS.SHOW_DIAGNOSTICS);
+    const val = preferences.getItem(STORAGE_KEYS.SHOW_DIAGNOSTICS);
     return val === 'true'; // Off by default, toggled via Coffee logo
   } catch {
     return false;
@@ -84,7 +86,7 @@ export function isDiagnosticsEnabled(): boolean {
 
 export function setDiagnosticsEnabled(enabled: boolean): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.SHOW_DIAGNOSTICS, enabled ? 'true' : 'false');
+    preferences.setItem(STORAGE_KEYS.SHOW_DIAGNOSTICS, enabled ? 'true' : 'false');
   } catch (e) {
     console.error('Error saving diagnostics preference', e);
   }
@@ -103,7 +105,7 @@ export interface ArchiveRecord {
 
 export function getArchiveHistory(): ArchiveRecord[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.ARCHIVE_HISTORY);
+    const raw = preferences.getItem(STORAGE_KEYS.ARCHIVE_HISTORY);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -112,7 +114,7 @@ export function getArchiveHistory(): ArchiveRecord[] {
 
 export function isBalancePromptsEnabled(): boolean {
   try {
-    const val = localStorage.getItem(STORAGE_KEYS.BALANCE_PROMPTS_ENABLED);
+    const val = preferences.getItem(STORAGE_KEYS.BALANCE_PROMPTS_ENABLED);
     return val === null ? true : val === 'true';
   } catch {
     return true;
@@ -121,7 +123,7 @@ export function isBalancePromptsEnabled(): boolean {
 
 export function setBalancePromptsEnabled(enabled: boolean): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.BALANCE_PROMPTS_ENABLED, enabled ? 'true' : 'false');
+    preferences.setItem(STORAGE_KEYS.BALANCE_PROMPTS_ENABLED, enabled ? 'true' : 'false');
   } catch (e) {
     console.error('Error saving balance prompt preference', e);
   }
@@ -129,7 +131,7 @@ export function setBalancePromptsEnabled(enabled: boolean): void {
 
 export function getDismissedBalancePrompts(): string[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.DISMISSED_PROMPTS);
+    const raw = preferences.getItem(STORAGE_KEYS.DISMISSED_PROMPTS);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -140,7 +142,7 @@ export function setDismissedBalancePrompt(promptId: string): void {
   try {
     const current = getDismissedBalancePrompts();
     if (!current.includes(promptId)) {
-      localStorage.setItem(STORAGE_KEYS.DISMISSED_PROMPTS, JSON.stringify([...current, promptId]));
+      preferences.setItem(STORAGE_KEYS.DISMISSED_PROMPTS, JSON.stringify([...current, promptId]));
     }
   } catch (e) {
     console.error('Error saving dismissed prompt', e);
@@ -150,7 +152,7 @@ export function setDismissedBalancePrompt(promptId: string): void {
 // Check if user has answered the initial onboarding choice
 export function hasUserOnboarded(): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEYS.HAS_ONBOARDED) === 'true';
+    return preferences.getItem(STORAGE_KEYS.HAS_ONBOARDED) === 'true';
   } catch {
     return false;
   }
@@ -158,7 +160,7 @@ export function hasUserOnboarded(): boolean {
 
 export function setUserOnboarded(value: boolean): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.HAS_ONBOARDED, value ? 'true' : 'false');
+    preferences.setItem(STORAGE_KEYS.HAS_ONBOARDED, value ? 'true' : 'false');
   } catch (e) {
     console.error('Error saving onboarded status', e);
   }
@@ -167,7 +169,7 @@ export function setUserOnboarded(value: boolean): void {
 // Guided tour completion is separate from onboarding so existing users see it once too.
 export function hasSeenGuidedTour(): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEYS.HAS_SEEN_TOUR) === 'true';
+    return preferences.getItem(STORAGE_KEYS.HAS_SEEN_TOUR) === 'true';
   } catch {
     return false;
   }
@@ -175,7 +177,7 @@ export function hasSeenGuidedTour(): boolean {
 
 export function markGuidedTourSeen(): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.HAS_SEEN_TOUR, 'true');
+    preferences.setItem(STORAGE_KEYS.HAS_SEEN_TOUR, 'true');
   } catch (e) {
     console.error('Error saving guided tour status', e);
   }
@@ -184,7 +186,7 @@ export function markGuidedTourSeen(): void {
 // Clear the completion flag so the tour is offered again on the next launch.
 export function resetGuidedTour(): void {
   try {
-    localStorage.removeItem(STORAGE_KEYS.HAS_SEEN_TOUR);
+    preferences.removeItem(STORAGE_KEYS.HAS_SEEN_TOUR);
   } catch (e) {
     console.error('Error resetting guided tour status', e);
   }
@@ -193,7 +195,7 @@ export function resetGuidedTour(): void {
 // Check if current dataset is demo data
 export function isDemoModeActive(): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEYS.IS_DEMO_MODE) === 'true';
+    return preferences.getItem(STORAGE_KEYS.IS_DEMO_MODE) === 'true';
   } catch {
     return false;
   }
@@ -201,7 +203,7 @@ export function isDemoModeActive(): boolean {
 
 export function setDemoModeActive(value: boolean): void {
   try {
-    localStorage.setItem(STORAGE_KEYS.IS_DEMO_MODE, value ? 'true' : 'false');
+    preferences.setItem(STORAGE_KEYS.IS_DEMO_MODE, value ? 'true' : 'false');
   } catch (e) {
     console.error('Error setting demo mode', e);
   }
@@ -325,15 +327,18 @@ export function saveMonthlyBalances(balances: MonthlyAccountBalance[]): Promise<
 export function getUnifiedMonthlyBalance(
   monthlyBalances: MonthlyAccountBalance[],
   monthKey: string
-): { startBalance: number; endBalance: number; notes: string; exists: boolean } {
+) {
   const matches = monthlyBalances.filter((b) => b.month === monthKey);
-  if (matches.length === 0) {
-    return { startBalance: 0, endBalance: 0, notes: '', exists: false };
-  }
-  const start = matches.reduce((sum, b) => sum + (b.startBalance || 0), 0);
-  const end = matches.reduce((sum, b) => sum + (b.endBalance || 0), 0);
+  const hasStart = matches.some(b => b.hasStart ?? Boolean(b.startBalance));
+  const hasEnd = matches.some(b => b.hasEnd ?? Boolean(b.endBalance));
+  const startBalance = matches.reduce((sum, b) => sum + (b.startBalance || 0), 0);
+  const endBalance = matches.reduce((sum, b) => sum + (b.endBalance || 0), 0);
   const notes = matches.map((b) => b.notes).filter(Boolean).join(', ');
-  return { startBalance: start, endBalance: end, notes, exists: true };
+  return {
+    startBalance, endBalance, hasStart, hasEnd, notes, exists: matches.length > 0,
+    current: hasEnd ? endBalance : startBalance,
+    difference: hasStart && hasEnd ? endBalance - startBalance : null,
+  };
 }
 
 /**
@@ -342,16 +347,18 @@ export function getUnifiedMonthlyBalance(
 export function updateUnifiedMonthlyBalance(
   existingBalances: MonthlyAccountBalance[],
   monthKey: string,
-  startBalance: number,
-  endBalance: number,
+  startBalance: number | null,
+  endBalance: number | null,
   notes?: string
 ): MonthlyAccountBalance[] {
   const filtered = existingBalances.filter((b) => b.month !== monthKey);
   const updatedEntry: MonthlyAccountBalance = {
     id: `bal_${monthKey}`,
     month: monthKey,
-    startBalance,
-    endBalance,
+    startBalance: startBalance ?? 0,
+    endBalance: endBalance ?? 0,
+    hasStart: startBalance != null,
+    hasEnd: endBalance != null,
     notes: notes || '',
   };
   const updatedList = [updatedEntry, ...filtered];
@@ -359,7 +366,7 @@ export function updateUnifiedMonthlyBalance(
 }
 
 /**
- * Loads the complete sample dataset into localStorage and activates demo mode
+ * Load sample records without changing installed-app flags in a browser demo.
  */
 export async function loadDemoDataset() {
   const sample = generateSampleData();
@@ -376,8 +383,10 @@ export async function loadDemoDataset() {
     expenseCategories: EXPENSE_CATEGORIES.map((category) => category.name),
     incomeCategories: INCOME_CATEGORIES.map((category) => category.name),
   });
-  setDemoModeActive(true);
-  setUserOnboarded(true);
+  if (!browserDemoOnly) {
+    setDemoModeActive(true);
+    setUserOnboarded(true);
+  }
   return sample;
 }
 
