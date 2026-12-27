@@ -315,7 +315,7 @@ export const SettingsModal: React.FC<Props> = ({
   };
 
   const handleDeletePaymentMethod = (id: string, name: string) => {
-    if (confirm(`Remove "${name}" from payment options? It will no longer appear in the expenses and income logs.`)) {
+    if (confirm(`Remove "${name}" from payment options? Existing transactions keep their payment method.`)) {
       const updated = paymentMethods.filter((pm) => pm.id !== id);
       onUpdatePaymentMethods(updated);
     }
@@ -867,7 +867,7 @@ export const SettingsModal: React.FC<Props> = ({
                       </label>
                       <input
                         type="text"
-                        placeholder="e.g. Sodexo Meal Card, Cheque, Forex Card..."
+                        placeholder="e.g. Cheque"
                         value={newMethodName}
                         onChange={(e) => setNewMethodName(e.target.value)}
                         className="w-full bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none"
@@ -986,13 +986,15 @@ export const SettingsModal: React.FC<Props> = ({
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         type="text"
-                        placeholder="Name (e.g. Netflix)"
+                        aria-label="Recurring payment name"
+                        placeholder="Bill name"
                         value={recName}
                         onChange={(e) => setRecName(e.target.value)}
                         className="w-full bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
                       />
                       <input
                         type="number"
+                        aria-label="Recurring amount in rupees"
                         placeholder="Amount (₹)"
                         value={recAmount}
                         onChange={(e) => setRecAmount(e.target.value)}
@@ -1001,7 +1003,8 @@ export const SettingsModal: React.FC<Props> = ({
                     </div>
                     <input
                       type="text"
-                      placeholder="Validity (e.g. Till Dec 2026)"
+                      aria-label="Payment validity"
+                      placeholder="Validity, e.g. ongoing"
                       value={recValidity}
                       onChange={(e) => setRecValidity(e.target.value)}
                       className="w-full bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"

@@ -16,6 +16,8 @@ import { Transaction, CreditCard } from '../types';
 import { formatINR, formatDateLabel, formatMonthYear, getCurrentMonthKey } from '../utils/dateUtils';
 import { getCategoryMeta, getThemedCategoryColor } from '../utils/categories';
 import { CategoryIcon } from './CategoryIcon';
+import { cardForPayment } from '../utils/financeMath';
+import { CardPicker } from './CardPicker';
 import { CardFace, cardTones } from './CardFace';
 import { ScreenToolbar } from './ScreenHeaders';
 
@@ -71,15 +73,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
       const cycleEnd = dateKey(end);
       const cardExpenses = transactions.filter((t) => {
         const matchesMonth = !!t.date && t.date >= cycleStart && t.date <= cycleEnd;
-        const modeLower = (t.paymentMode || '').toLowerCase();
-        const shortLower = card.shortName.toLowerCase();
-        const nameLower = card.name.toLowerCase();
-        const matchesMode =
-          modeLower.includes(shortLower) ||
-          modeLower.includes(nameLower) ||
-          (card.shortName === 'OneCard' && modeLower.includes('onecard')) ||
-          (card.shortName === 'Federal Scapia' && modeLower.includes('scapia'));
-        return matchesMonth && matchesMode && t.type === 'Expense';
+        return matchesMonth && t.type === 'Expense' && cardForPayment(creditCards, t.paymentMode)?.id === card.id;
       });
 
       const spent = cardExpenses.reduce((sum, t) => sum + t.amount, 0);
@@ -176,12 +170,18 @@ const CreditCardsViewComponent: React.FC<Props> = ({
     const last4Clean = formLast4.trim().replace(/\D/g, '').slice(-4) || '0000';
 
     if (!shortNameClean) return;
+    if (cardForPayment(creditCards.filter(c => c.id !== editingCard?.id), shortNameClean)) {
+      alert('Choose a different nickname. This one belongs to another card or its history.');
+      return;
+    }
 
     if (editingCard) {
       const updated = creditCards.map((c) =>
         c.id === editingCard.id
           ? {
               ...c,
+              previousNames: c.shortName === shortNameClean ? c.previousNames
+                : [...new Set([...(c.previousNames ?? []), c.shortName])],
               name: `Credit Card - ${shortNameClean}`,
               shortName: shortNameClean,
               bank: bankClean,
@@ -263,10 +263,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
             {cardStats.length > 1 && (
               <div className="flex items-center gap-2">
                 <button type="button" aria-label="Previous card" onClick={handlePrev} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[var(--brufin-line)] hover:bg-[var(--brufin-surface-alt)]"><ChevronLeft size={18} /></button>
-                <select aria-label="Choose a credit card" className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-surface)] px-3 text-sm font-semibold"
-                  value={safeIndex} onChange={e => setCurrentIndex(Number(e.target.value))}>
-                  {cardStats.map((card, index) => <option key={card.id} value={index}>{card.shortName} · {card.last4}</option>)}
-                </select>
+                <CardPicker cards={cardStats} selected={safeIndex} onSelect={setCurrentIndex} />
                 <button type="button" aria-label="Next card" onClick={handleNext} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[var(--brufin-line)] hover:bg-[var(--brufin-surface-alt)]"><ChevronRight size={18} /></button>
               </div>
             )}
@@ -358,7 +355,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
                 </label>
                 <input id="formShortName"
                   type="text"
-                  placeholder="e.g. HDFC Millennia, SBI Cashback, Amex Gold"
+                  placeholder="e.g. Everyday card"
                   value={formShortName}
                   onChange={(e) => setFormShortName(e.target.value)}
                   className="w-full bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-[var(--brufin-on-dark)] focus:outline-none"
@@ -372,7 +369,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
                 </label>
                 <input id="formBank"
                   type="text"
-                  placeholder="e.g. HDFC Bank, SBI Card, ICICI, Axis"
+                  placeholder="e.g. HDFC Bank"
                   value={formBank}
                   onChange={(e) => setFormBank(e.target.value)}
                   className="w-full bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-[var(--brufin-on-dark)] focus:outline-none"
@@ -402,7 +399,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
                     type="number"
                     min="1"
                     max="31"
-                    placeholder="20"
+                    placeholder="e.g. 20"
                     value={formStatementDay}
                     onChange={(e) => setFormStatementDay(e.target.value)}
                     className="w-full bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-[var(--brufin-on-dark)] focus:outline-none"

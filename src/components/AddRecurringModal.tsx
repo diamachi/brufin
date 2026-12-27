@@ -1,6 +1,7 @@
 /**
  * Collects recurring bill details, derives monthly equivalents, and submits the validated schedule to its parent.
  */
+import { instalment } from '../utils/financeMath';
 import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Check, Calculator, CalendarClock, Repeat } from 'lucide-react';
@@ -38,7 +39,7 @@ export const AddRecurringModal: React.FC<Props> = ({
   const [monthlyAmount, setMonthlyAmount] = useState(initialData?.amount ? initialData.amount.toString() : '');
   const [totalAmount, setTotalAmount] = useState(initialData?.totalAmount ? initialData.totalAmount.toString() : '');
   const [durationMonths, setDurationMonths] = useState(initialData?.durationMonths ? initialData.durationMonths.toString() : '6');
-  const [isOngoing, setIsOngoing] = useState(!initialData?.durationMonths && (!initialData?.validTill || initialData?.validTill.toLowerCase() === 'ongoing'));
+  const [isOngoing, setIsOngoing] = useState(!initialData?.durationMonths);
   const [paymentMode, setPaymentMode] = useState(initialData?.paymentMode || 'UPI');
   const [dueDay, setDueDay] = useState(initialData?.dueDay ? initialData.dueDay.toString() : '5');
   const [error, setError] = useState('');
@@ -51,7 +52,7 @@ export const AddRecurringModal: React.FC<Props> = ({
       setMonthlyAmount(initialData.amount ? initialData.amount.toString() : '');
       setTotalAmount(initialData.totalAmount ? initialData.totalAmount.toString() : '');
       setDurationMonths(initialData.durationMonths ? initialData.durationMonths.toString() : '6');
-      setIsOngoing(!initialData.durationMonths && (!initialData.validTill || initialData.validTill.toLowerCase() === 'ongoing'));
+      setIsOngoing(!initialData.durationMonths);
       setPaymentMode(initialData.paymentMode || 'UPI');
       setDueDay(initialData.dueDay ? initialData.dueDay.toString() : '5');
       setBillingMode(initialData.billingType || (initialData.totalAmount ? 'total_split' : 'monthly'));
@@ -84,7 +85,7 @@ export const AddRecurringModal: React.FC<Props> = ({
     }
     const tot = parseFloat(totalAmount) || 0;
     const mos = parseInt(durationMonths) || 1;
-    return mos > 0 ? Math.round(tot / mos) : 0;
+    return mos > 0 ? instalment(tot, mos, 0) : 0;
   }, [billingMode, monthlyAmount, totalAmount, durationMonths]);
 
   if (!isOpen) return null;
@@ -114,9 +115,13 @@ export const AddRecurringModal: React.FC<Props> = ({
         setError('Please enter the number of months (e.g. 6 or 12)');
         return;
       }
+      if (Math.round(tot * 100) < mos) {
+        setError('Each instalment must be at least ₹0.01');
+        return;
+      }
       finalTotal = tot;
       finalMonths = mos;
-      finalMonthly = Math.round(tot / mos);
+      finalMonthly = instalment(tot, mos, 0);
       validityText = `${mos} Mos (Split ₹${tot.toLocaleString('en-IN')})`;
     } else {
       const mo = parseFloat(monthlyAmount);
@@ -224,7 +229,7 @@ export const AddRecurringModal: React.FC<Props> = ({
             </label>
             <input
               type="text"
-              placeholder="e.g. Netflix, House Rent, Gym, Wifi, Maid..."
+              placeholder="e.g. Rent or internet bill"
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -246,7 +251,7 @@ export const AddRecurringModal: React.FC<Props> = ({
                   <span className="absolute left-3.5 top-2.5 text-xs font-bold text-slate-400">₹</span>
                   <input
                     type="number"
-                    placeholder="1500"
+                    step="0.01" min="0.01" placeholder="1500"
                     value={monthlyAmount}
                     onChange={(e) => {
                       setMonthlyAmount(e.target.value);
@@ -298,7 +303,7 @@ export const AddRecurringModal: React.FC<Props> = ({
                     <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-400">₹</span>
                     <input
                       type="number"
-                      placeholder="60000"
+                      step="0.01" min="0.01" placeholder="60000"
                       value={totalAmount}
                       onChange={(e) => {
                         setTotalAmount(e.target.value);
@@ -333,10 +338,10 @@ export const AddRecurringModal: React.FC<Props> = ({
               {/* Calculated Monthly Banner */}
               <div className="p-2 rounded-xl bg-white/80 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Monthly Commitment:
+                  First instalment
                 </span>
                 <span className="text-xs font-black text-[var(--brufin-accent-deep)] dark:text-[var(--brufin-accent-ink)]">
-                  {formatINR(computedMonthly)} / month
+                  {formatINR(computedMonthly)}
                 </span>
               </div>
             </div>

@@ -106,6 +106,10 @@
     accent-color: var(--brufin-accent-bg);
     -webkit-tap-highlight-color: transparent !important;
   }
+  input::placeholder, textarea::placeholder {
+    color: var(--color-slate-400);
+    opacity: 1;
+  }
   ::selection {
     background-color: var(--brufin-accent-soft);
     color: #2A221E;

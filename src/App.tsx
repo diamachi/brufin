@@ -2,7 +2,8 @@
  * Application coordinator: owns finance state, navigation, imports, and persistence callbacks. Screens receive data and actions through props; storage and sync stay in the utility layer.
  */
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { Transaction, CreditCard, RecurringPayment, InvestmentItem, LoanItem, MonthlyAccountBalance, ViewTab, PaymentMethodItem } from './types';
+import { validateData } from './utils/validateData';
+import { Transaction, RecurringPayment, ViewTab } from './types';
 import {
   loadTransactions,
   saveTransactions,
@@ -289,8 +290,12 @@ export const App: React.FC = () => {
 
   // Unique recent descriptions for autocompletion
   const recentDescriptions = useMemo(() => {
-    const descs = Array.from(new Set(transactions.map((t) => t.description).filter(Boolean)));
-    return descs.slice(0, 10);
+    const byType = { Expense: new Set<string>(), Income: new Set<string>() };
+    for (const { type, description } of transactions) {
+      if (description && byType[type]?.size < 5) byType[type].add(description);
+      if (byType.Expense.size === 5 && byType.Income.size === 5) break;
+    }
+    return { Expense: [...byType.Expense], Income: [...byType.Income] };
   }, [transactions]);
 
   // Stable callbacks so memoized screens do not re-render when theme or dialog state changes.
@@ -335,7 +340,7 @@ export const App: React.FC = () => {
       const updated = transactions.map((t) =>
         t.id === editingTransaction.id ? { ...transactionData, id: editingTransaction.id } : t
       );
-      if (!(await persistWrite(saveTransactions(updated)))) return;
+      if (!(await persistWrite(saveTransactions(updated)))) return false;
       setTransactions(updated);
       setEditingTransaction(null);
       showToast('Transaction updated');
@@ -345,18 +350,19 @@ export const App: React.FC = () => {
         id: `tx_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       };
       const updated = [newTransaction, ...transactions];
-      if (!(await persistWrite(saveTransactions(updated)))) return;
+      if (!(await persistWrite(saveTransactions(updated)))) return false;
       setTransactions(updated);
       showToast('Transaction recorded locally');
     }
+    return true;
   };
 
   const handlePostRecurring = useCallback(async (rec: RecurringPayment) => {
     const monthKey = selectedMonth === 'All' ? getCurrentMonthKey() : selectedMonth;
     const updated = postRecurringPaymentToExpenses(rec, monthKey, transactions);
-    if (!(await persistWrite(saveTransactions(updated)))) return;
+    if (updated === transactions || !(await persistWrite(saveTransactions(updated)))) return;
     setTransactions(updated);
-    showToast(`Posted ${rec.name} (₹${rec.amount}) to expenses`);
+    showToast(`Posted ${rec.name} (₹${updated[0].amount}) to expenses`);
   }, [selectedMonth, transactions, persistWrite, showToast]);
 
   const handlePostAllDueRecurring = useCallback(async () => {
@@ -431,37 +437,10 @@ export const App: React.FC = () => {
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Backup must be an object');
       const backup = data as Record<string, unknown>;
       if (backup.version !== 2) throw new Error('Unsupported backup version');
-      const arrayFields = ['transactions', 'creditCards', 'recurringPayments', 'investments', 'loans', 'bankAccounts', 'monthlyBalances', 'paymentMethods', 'expenseCategories', 'incomeCategories'];
-      for (const field of arrayFields) {
-        if (backup[field] !== undefined && !Array.isArray(backup[field])) throw new Error(`Invalid ${field}`);
-      }
-      for (const field of ['expenseCategories', 'incomeCategories']) {
-        const categories = backup[field];
-        if (categories !== undefined && (!Array.isArray(categories) || categories.length === 0 || categories.some((item) => typeof item !== 'string' || !item.trim()))) {
-          throw new Error(`Invalid ${field}`);
-        }
-      }
-      if (backup.monthlyTarget !== undefined && (typeof backup.monthlyTarget !== 'number' || !Number.isFinite(backup.monthlyTarget) || backup.monthlyTarget <= 0)) {
-        throw new Error('Invalid monthly target');
-      }
-      const txRows = (backup.transactions || []) as unknown[];
-      if (txRows.some((row) => !row || typeof row !== 'object' || typeof (row as any).id !== 'string' || !['Expense', 'Income'].includes((row as any).type) || typeof (row as any).date !== 'string' || !Number.isFinite((row as any).amount))) {
-        throw new Error('Invalid transaction record');
-      }
-      const updates: Record<string, unknown> = {};
-      for (const field of arrayFields) if (backup[field] !== undefined) updates[field] = backup[field];
-      if (backup.monthlyTarget !== undefined) updates.monthlyTarget = backup.monthlyTarget;
-      await saveDatabaseSections(updates as Parameters<typeof saveDatabaseSections>[0]);
-      if (backup.transactions !== undefined) setTransactions(backup.transactions as Transaction[]);
-      if (backup.creditCards !== undefined) setCreditCards(backup.creditCards as CreditCard[]);
-      if (backup.recurringPayments !== undefined) setRecurringPayments(backup.recurringPayments as RecurringPayment[]);
-      if (backup.monthlyTarget !== undefined) setMonthlyTarget(backup.monthlyTarget as number);
-      if (backup.investments !== undefined) setInvestments(backup.investments as InvestmentItem[]);
-      if (backup.loans !== undefined) setLoans(backup.loans as LoanItem[]);
-      if (backup.monthlyBalances !== undefined) setMonthlyBalances(backup.monthlyBalances as MonthlyAccountBalance[]);
-      if (backup.paymentMethods !== undefined) setPaymentMethods(backup.paymentMethods as PaymentMethodItem[]);
-      if (backup.expenseCategories !== undefined) setExpenseCategories(backup.expenseCategories as string[]);
-      if (backup.incomeCategories !== undefined) setIncomeCategories(backup.incomeCategories as string[]);
+      const updates = validateData(backup);
+      const destination = serverSyncStatus.configured ? 'this device and your connected server' : 'this device';
+      if (!confirm(`Replace the included data on ${destination} with this backup? Export a backup of your current records first if you want to keep them.`)) return;
+      await saveDatabaseSections(updates);
       showToast('Database backup imported successfully!');
       setIsSettingsOpen(false);
     } catch (e) {
@@ -487,7 +466,7 @@ export const App: React.FC = () => {
     const merged = [...transactions, ...archived].sort((a, b) =>
       b.date.localeCompare(a.date) || (b.timestamp || '').localeCompare(a.timestamp || '')
     );
-    if (!(await persistWrite(saveTransactions(merged)))) return;
+    await saveTransactions(merged);
     setTransactions(merged);
     setArchivePreview(null);
     showToast(`Restored ${archived.length} historical transactions to this device.`);

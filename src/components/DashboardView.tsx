@@ -50,7 +50,7 @@ const DashboardViewComponent: React.FC<Props> = ({
   const greeting = getGreetingMessage();
 
   const activeMonthKey = selectedMonth === 'All'
-    ? (transactions[0]?.date ? transactions[0].date.substring(0, 7) : getCurrentMonthKey())
+    ? getCurrentMonthKey()
     : selectedMonth;
 
   const { totalExpense, totalIncome, ccSpending } = useMemo(() => {
@@ -111,7 +111,7 @@ const DashboardViewComponent: React.FC<Props> = ({
       }`}>
         <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
-            Monthly Target Status
+            Monthly Target Status{selectedMonth === 'All' && ` · ${formatMonthYear(activeMonthKey)}`}
           </span>
           <span className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 shrink-0 ${
             isBudgetOvershot
@@ -213,6 +213,7 @@ const DashboardViewComponent: React.FC<Props> = ({
 
       {/* 4. Unified Expense Distribution (Monthly, Day-wise, Specific Date) */}
       <ExpenseDistributionCard
+        key={selectedMonth}
         transactions={transactions}
         selectedMonth={selectedMonth}
         onNavigateToExpenses={onNavigateToTransactions}
@@ -242,7 +243,7 @@ const DashboardViewComponent: React.FC<Props> = ({
                 )}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {selectedMonth === 'All' ? 'Latest recorded month' : formatMonthYear(activeMonthKey)}
+                {formatMonthYear(activeMonthKey)}
               </p>
             </div>
           </div>

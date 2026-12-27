@@ -82,7 +82,7 @@ export function useFinanceData(showToast: ToastFn) {
   }, [refreshFromDatabase]);
 
   const handleDeleteTransaction = useCallback(async (id: string) => {
-    const previous = transactions;
+    const position = transactions.findIndex(t => t.id === id);
     const deleted = transactions.find((t) => t.id === id);
     if (!deleted) return;
     const updated = transactions.filter((t) => t.id !== id);
@@ -91,8 +91,11 @@ export function useFinanceData(showToast: ToastFn) {
     showToast('Transaction deleted', {
       label: 'Undo',
       onAction: async () => {
-        if (!(await persistWrite(saveTransactions(previous)))) return;
-        setTransactions(previous);
+        const restored = [...loadTransactions()];
+        if (restored.some(t => t.id === deleted.id)) return;
+        restored.splice(position, 0, deleted);
+        if (!(await persistWrite(saveTransactions(restored)))) return;
+        setTransactions(restored);
         showToast('Transaction restored');
       },
     });

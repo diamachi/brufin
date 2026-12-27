@@ -216,7 +216,7 @@ export const MonthlyBalancePromptModal: React.FC<Props> = ({
             </label>
             <input
               type="text"
-              placeholder="e.g. Salary credited, bonus, Diwali shopping"
+              placeholder="e.g. Salary credited, rent paid"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-white focus:outline-none"

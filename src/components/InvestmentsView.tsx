@@ -30,6 +30,13 @@ const groups = [
   ['stock', 'Stocks', 'Add Stock', Building],
 ] as const;
 
+const investmentFields = {
+  stock: { title: 'stock', name: 'Company or ticker', example: 'e.g. Infosys or INFY', provider: 'Broker', platform: 'e.g. Zerodha' },
+  mutual_fund: { title: 'mutual fund', name: 'Scheme name', example: 'e.g. UTI Nifty 50 Index Fund', provider: 'Platform or fund house', platform: 'e.g. Groww' },
+  fd: { title: 'fixed deposit', name: 'Deposit name', example: 'e.g. 1-year fixed deposit', provider: 'Bank or issuer', platform: 'e.g. HDFC Bank' },
+  pf: { title: 'provident fund', name: 'Account name', example: 'e.g. Employee PF', provider: 'Institution', platform: 'e.g. EPFO' },
+} satisfies Record<InvestmentType, Record<string, string>>;
+
 interface Props {
   investments: InvestmentItem[];
   onUpdateInvestments: (items: InvestmentItem[]) => void;
@@ -51,6 +58,7 @@ const InvestmentsViewComponent: React.FC<Props> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<InvestmentItem | null>(null);
   const [formType, setFormType] = useState<InvestmentType>('mutual_fund');
+  const fields = investmentFields[formType];
   const [formName, setFormName] = useState('');
   const [formInstitution, setFormInstitution] = useState('');
   const [formInvested, setFormInvested] = useState('');
@@ -209,7 +217,7 @@ const InvestmentsViewComponent: React.FC<Props> = ({
           <div className="w-full max-w-md max-h-[88vh] overflow-y-auto my-auto bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-3xl shadow-2xl p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] pb-3">
               <h3 className="text-sm font-bold text-slate-900 dark:text-[var(--brufin-on-dark)]">
-                {editingItem ? 'Edit Investment' : `Add ${formType.replace('_', ' ').toUpperCase()}`}
+                {editingItem ? 'Edit' : 'Add'} {fields.title}
               </h3>
               <button aria-label="Close investment editor" onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-[var(--brufin-on-dark)]">
                 <X className="w-5 h-5" />
@@ -219,11 +227,11 @@ const InvestmentsViewComponent: React.FC<Props> = ({
             <form onSubmit={handleSaveInvestment} className="space-y-3">
               <div>
                 <label htmlFor="formName" className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
-                  Name / Scheme
+                  {fields.name}
                 </label>
                 <input id="formName"
                   type="text"
-                  placeholder="e.g. Parag Parikh Flexi Cap, HDFC Bank FD..."
+                  placeholder={fields.example}
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-[var(--brufin-on-dark)]"
@@ -250,20 +258,23 @@ const InvestmentsViewComponent: React.FC<Props> = ({
                     Current value (₹)
                   </label>
                   <input id="holding-value" type="number" min="0" step="0.01" value={formCurrent}
-                    onChange={e => setFormCurrent(e.target.value)} placeholder="Same as invested"
+                    onChange={e => setFormCurrent(e.target.value)} placeholder="Same as cost"
                     className="w-full rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] px-3 py-2 text-sm font-bold text-slate-900 dark:text-[var(--brufin-on-dark)]" />
                 </div>
               </div>
-              <p className="text-xs text-slate-600 dark:text-[var(--brufin-muted-on-dark)]">A blank current value uses the invested amount. Enter 0 to record a zero balance.</p>
+              <p className="text-xs text-slate-600 dark:text-[var(--brufin-muted-on-dark)]">
+                {formType === 'stock' && 'Use totals for all shares. '}
+                A blank value uses the invested amount. Enter 0 to record zero.
+              </p>
               <div>
                 <label htmlFor="formInstitution" className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
-                  Platform / Institution
+                  {fields.provider}
                 </label>
                 <input id="formInstitution"
                   type="text"
                   value={formInstitution}
                   onChange={(e) => setFormInstitution(e.target.value)}
-                  placeholder="e.g. Groww, Zerodha, HDFC"
+                  placeholder={fields.platform}
                   className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-[var(--brufin-on-dark)]"
                 />
               </div>

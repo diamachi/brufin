@@ -1,6 +1,7 @@
 /**
  * Shows loan balances and repayment projections and manages add/edit/delete interactions.
  */
+import { loanPayoff } from '../utils/financeMath';
 import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -52,20 +53,17 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
     if (![P, annualRate, baseM, totalM].every(Number.isFinite) || P <= 0 || annualRate < 0 || baseM <= 0 || totalM <= 0 || baseM <= minInterest) {
       return {
         isValid: false,
-        error: `Monthly payment of ${formatINR(baseM)} is less than monthly interest of ${formatINR(minInterest)}. The loan balance will grow.`,
+        error: `Monthly payment of ${formatINR(baseM)} must exceed monthly interest of ${formatINR(minInterest)}.`,
       };
     }
 
-    // Standard payoff (without extra payment)
-    const baseMonths = monthlyRate === 0 ? P / baseM : -Math.log(1 - (P * monthlyRate) / baseM) / Math.log(1 + monthlyRate);
-    const baseTotalInterest = monthlyRate === 0 ? 0 : baseMonths * baseM - P;
-
-    // Accelerated payoff (with extra payment)
-    const accelMonths = monthlyRate === 0 ? P / totalM : -Math.log(1 - (P * monthlyRate) / totalM) / Math.log(1 + monthlyRate);
-    const accelTotalInterest = monthlyRate === 0 ? 0 : accelMonths * totalM - P;
-
-    const monthsSaved = Math.max(0, Math.round(baseMonths - accelMonths));
-    const interestSaved = Math.max(0, Math.round(baseTotalInterest - accelTotalInterest));
+    const base = loanPayoff(P, monthlyRate, baseM);
+    const accelerated = loanPayoff(P, monthlyRate, totalM);
+    if (!base || !accelerated) return { isValid: false, error: 'Check the loan amount, interest rate and payment.' };
+    const accelMonths = accelerated.months;
+    const accelTotalInterest = accelerated.interest;
+    const monthsSaved = base.months - accelerated.months;
+    const interestSaved = Math.max(0, Math.round(base.interest - accelTotalInterest));
 
     // Target payoff date
     const today = new Date();
@@ -357,7 +355,7 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Personal Loan, Car Loan, Tech Loan..."
+                  placeholder="e.g. Car loan"
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-[var(--brufin-on-dark)]"
@@ -371,7 +369,7 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. HDFC Bank, SBI, ICICI..."
+                  placeholder="e.g. SBI"
                   value={formLender}
                   onChange={(e) => setFormLender(e.target.value)}
                   className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-[var(--brufin-on-dark)]"

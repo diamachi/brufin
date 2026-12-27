@@ -13,8 +13,8 @@ import { useModalDialog } from '../hooks/useModalDialog';
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (transaction: Omit<Transaction, 'id'>) => void;
-  recentDescriptions?: string[];
+  onSave: (transaction: Omit<Transaction, 'id'>) => Promise<boolean>;
+  recentDescriptions?: Record<TransactionType, string[]>;
   initialData?: Transaction | null;
   creditCards?: CreditCard[];
   paymentMethods?: PaymentMethodItem[];
@@ -28,7 +28,7 @@ export const QuickAddModal: React.FC<Props> = ({
   isOpen,
   onClose,
   onSave,
-  recentDescriptions = [],
+  recentDescriptions: suggestions,
   initialData = null,
   creditCards = [],
   paymentMethods = [],
@@ -38,6 +38,7 @@ export const QuickAddModal: React.FC<Props> = ({
   onCreatePaymentMethod,
 }) => {
   const [type, setType] = useState<TransactionType>('Expense');
+  const recentDescriptions = suggestions?.[type] ?? [];
   const [category, setCategory] = useState<string>('Dining out / Food Delivery');
   const [customCategory, setCustomCategory] = useState<string>('');
   const [description, setDescription] = useState<string>('');
@@ -46,6 +47,7 @@ export const QuickAddModal: React.FC<Props> = ({
   const [customPaymentMode, setCustomPaymentMode] = useState<string>('');
   const [date, setDate] = useState<string>(getTodayDateString());
   const [remarks, setRemarks] = useState<string>('');
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>('');
   const [showNewCategory, setShowNewCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
@@ -162,10 +164,11 @@ export const QuickAddModal: React.FC<Props> = ({
     setAmount(val.toString());
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     const numAmount = parseFloat(amount);
-    if (!amount || isNaN(numAmount) || numAmount <= 0) {
+    if (!amount || !Number.isFinite(numAmount) || numAmount <= 0) {
       setError('Please enter a valid amount');
       return;
     }
@@ -173,17 +176,26 @@ export const QuickAddModal: React.FC<Props> = ({
     const finalCategory = category === 'Other' && customCategory.trim() ? customCategory.trim() : category;
     const finalPaymentMode = paymentMode === 'Other' && customPaymentMode.trim() ? customPaymentMode.trim() : paymentMode;
 
-    onSave({
-      type,
-      category: finalCategory,
-      description: description.trim(),
-      amount: numAmount,
-      paymentMode: finalPaymentMode,
-      date: date || getTodayDateString(),
-      timestamp: initialData?.timestamp || getCurrentTimestampString(),
-      remarks: remarks.trim(),
-    });
-
+    setSaving(true);
+    try {
+      const saved = await onSave({
+        type,
+        category: finalCategory,
+        description: description.trim(),
+        amount: numAmount,
+        paymentMode: finalPaymentMode,
+        date: date || getTodayDateString(),
+        ...(type === 'Expense' && initialData?.recurringId ? { recurringId: initialData.recurringId } : {}),
+        timestamp: initialData?.timestamp || getCurrentTimestampString(),
+        remarks: remarks.trim(),
+      });
+      if (!saved) {
+        setError('Could not save your entry. Check device storage and try again.');
+        return;
+      }
+    } finally {
+      setSaving(false);
+    }
     handleClear();
     onClose();
   };
@@ -283,7 +295,7 @@ export const QuickAddModal: React.FC<Props> = ({
                   setAmount(e.target.value);
                   if (error) setError('');
                 }}
-                className="w-full bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] focus:border-[var(--brufin-accent-border)] rounded-2xl pl-9 pr-4 py-3 text-2xl font-black text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none"
+                className="w-full bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] focus:border-[var(--brufin-accent-border)] rounded-2xl pl-9 pr-4 py-3 text-2xl font-black text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none"
               />
             </div>
             {/* Quick Amount Chips */}
@@ -391,7 +403,7 @@ export const QuickAddModal: React.FC<Props> = ({
               <input
                 type="text"
                 aria-label="Custom category name"
-                placeholder="Specify other category..."
+                placeholder={type === 'Expense' ? 'e.g. Home repairs' : 'e.g. Rental income'}
                 value={customCategory}
                 onChange={(e) => setCustomCategory(e.target.value)}
                 className="mt-2 w-full bg-white dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] focus:border-[var(--brufin-accent-border)] focus:ring-1 focus:ring-[var(--brufin-accent-ink)] rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-[var(--brufin-on-dark)] placeholder-slate-400 focus:outline-none"
@@ -408,7 +420,7 @@ export const QuickAddModal: React.FC<Props> = ({
               <input
                 id="quick-add-description"
                 type="text"
-                placeholder="e.g. Chai, Groceries, Rent, Salary..."
+                placeholder={type === 'Expense' ? 'e.g. Lunch or groceries' : 'e.g. Salary or interest'}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="min-h-11 w-full bg-white dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] focus:border-[var(--brufin-accent-border)] focus:ring-1 focus:ring-[var(--brufin-accent-ink)] rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-[var(--brufin-on-dark)] placeholder-slate-400 focus:outline-none transition-colors"
@@ -478,7 +490,7 @@ export const QuickAddModal: React.FC<Props> = ({
                         autoFocus
                         type="text"
                         maxLength={36}
-                        placeholder="e.g. Sodexo, Cheque, Forex card"
+                        placeholder="e.g. Cheque"
                         value={newPaymentMethodName}
                         onChange={(event) => { setNewPaymentMethodName(event.target.value); setPaymentCreateError(''); }}
                         onKeyDown={(event) => {
@@ -516,7 +528,7 @@ export const QuickAddModal: React.FC<Props> = ({
               <input
                 type="text"
                 aria-label="Custom payment mode name"
-                placeholder="Specify other payment mode..."
+                placeholder="e.g. Bank transfer"
                 value={customPaymentMode}
                 onChange={(e) => setCustomPaymentMode(e.target.value)}
                 className="mt-2 w-full bg-white dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] focus:border-[var(--brufin-accent-border)] focus:ring-1 focus:ring-[var(--brufin-accent-ink)] rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-[var(--brufin-on-dark)] placeholder-slate-400 focus:outline-none"
@@ -557,7 +569,7 @@ export const QuickAddModal: React.FC<Props> = ({
             <input
               id="quick-add-remarks"
               type="text"
-              placeholder="e.g. Coupon worked, Split with roommate, Bill #..."
+              placeholder={type === 'Expense' ? 'e.g. Split with a friend' : 'e.g. Includes a bonus'}
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
               className="w-full bg-white dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] focus:border-[var(--brufin-accent-border)] focus:ring-1 focus:ring-[var(--brufin-accent-ink)] rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-[var(--brufin-on-dark)] placeholder-slate-400 focus:outline-none"
@@ -577,10 +589,11 @@ export const QuickAddModal: React.FC<Props> = ({
 
             <button
               type="submit"
+              disabled={saving}
               className="min-h-11 flex-1 py-2.5 rounded-xl bg-[var(--brufin-accent-bg)] hover:bg-[var(--brufin-accent-bg-hover)] text-white text-xs font-bold shadow-md transition-all flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
             >
               <Check className="w-4 h-4 stroke-[2.5]" />
-              <span>{initialData ? 'Update Entry' : 'Submit Entry'}</span>
+              <span>{saving ? 'Saving…' : initialData ? 'Update Entry' : 'Submit Entry'}</span>
             </button>
           </div>
         </form>

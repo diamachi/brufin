@@ -115,7 +115,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
   const [showAllRecurringRules, setShowAllRecurringRules] = useState(false);
 
   const activeMonthKey = selectedMonth === 'All'
-    ? (transactions[0]?.date ? transactions[0].date.substring(0, 7) : getCurrentMonthKey())
+    ? getCurrentMonthKey()
     : selectedMonth;
 
   const paymentModes = useMemo(() => getPaymentModes(creditCards, paymentMethods), [creditCards, paymentMethods]);
@@ -306,7 +306,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
                       </h4>
                       {r.dueDay && (
                         <span className="text-xs px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 font-semibold shrink-0">
-                          Due {r.dueDay}th
+                          Due day {r.dueDay}
                         </span>
                       )}
                     </div>
@@ -353,7 +353,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span className="font-semibold text-slate-700 dark:text-slate-300">
               {recurringPayments.length > 0
-                ? `All ${recurringPayments.length} monthly recurring bills recorded for ${formatMonthYear(activeMonthKey)}`
+                ? `No unposted bills for ${formatMonthYear(activeMonthKey)}`
                 : 'No recurring bills yet — add subscriptions or fixed payments to post them each month'}
             </span>
           </div>
@@ -389,7 +389,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
           <div className="flex items-center justify-between border-b border-[var(--brufin-line)]/40 dark:border-[var(--brufin-line)] pb-2">
             <span className="text-xs font-bold text-[var(--brufin-accent-ink)] flex items-center gap-1.5">
               <Repeat className="w-3.5 h-3.5" />
-              <span>All Active Recurring Rules ({recurringPayments.length})</span>
+              <span>Recurring rules ({recurringPayments.length})</span>
             </span>
             <button
               onClick={onOpenAddRecurring}
@@ -421,7 +421,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
                     )}
                   </div>
                   <span className="text-xs text-slate-500 dark:text-slate-400">
-                    {r.validTill} • Due on {r.dueDay || '5'}th via {r.paymentMode.replace('Credit Card - ', 'CC: ')}
+                    {r.validTill} • Due day {r.dueDay || '5'} via {r.paymentMode.replace('Credit Card - ', 'CC: ')}
                   </span>
                 </div>
                 <div className="text-right shrink-0">
@@ -440,7 +440,8 @@ const ExpensesViewComponent: React.FC<Props> = ({
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-3" />
             <input
               type="text"
-              placeholder="Search expenses by title, category, payment mode..."
+              aria-label="Search expenses"
+              placeholder="Search expenses"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-2xl pl-9 pr-8 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--brufin-accent-ink)] shadow-sm transition-all"

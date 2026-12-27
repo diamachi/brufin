@@ -445,10 +445,10 @@ class BruFinHandler(BaseHTTPRequestHandler):
         data = request.get("data")
         mutation_id = request.get("mutationId")
         base_revision = request.get("baseRevision")
-        if not isinstance(data, dict) or not isinstance(mutation_id, str) or len(mutation_id) > 160:
+        if not isinstance(data, dict) or not isinstance(mutation_id, str) or not mutation_id.strip() or len(mutation_id) > 160:
             json_response(self, 400, {"error": "data and mutationId are required"})
             return
-        if not isinstance(base_revision, int) or base_revision < 0:
+        if type(base_revision) is not int or base_revision < 0:
             json_response(self, 400, {"error": "baseRevision must be a non-negative integer"})
             return
         required = {
@@ -462,8 +462,8 @@ class BruFinHandler(BaseHTTPRequestHandler):
             if not isinstance(data[name], list):
                 json_response(self, 400, {"error": f"{name} must be an array"})
                 return
-        if isinstance(data["monthlyTarget"], bool) or not isinstance(data["monthlyTarget"], (int, float)) or not math.isfinite(data["monthlyTarget"]):
-            json_response(self, 400, {"error": "monthlyTarget must be a finite number"})
+        if isinstance(data["monthlyTarget"], bool) or not isinstance(data["monthlyTarget"], (int, float)) or not 0 < data["monthlyTarget"] < math.inf:
+            json_response(self, 400, {"error": "monthlyTarget must be a positive finite number"})
             return
         for name in required - {"monthlyTarget", "expenseCategories", "incomeCategories"}:
             seen: set[str] = set()
@@ -476,8 +476,11 @@ class BruFinHandler(BaseHTTPRequestHandler):
                     return
                 seen.add(item["id"])
         for name in ("expenseCategories", "incomeCategories"):
-            if any(not isinstance(item, str) or not item.strip() for item in data[name]):
+            if not data[name] or any(not isinstance(item, str) or not item.strip() for item in data[name]):
                 json_response(self, 400, {"error": f"{name} must contain non-empty category names"})
+                return
+            if len(set(data[name])) != len(data[name]):
+                json_response(self, 400, {"error": f"Duplicate category in {name}"})
                 return
         try:
             json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)

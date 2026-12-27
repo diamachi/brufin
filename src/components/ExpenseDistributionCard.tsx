@@ -159,7 +159,8 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
 
   // Helpers to shift specific date by +/- 1 day
   const handleShiftDate = (days: number) => {
-    const d = new Date(specificDate);
+    if (!specificDate) return;
+    const d = new Date(`${specificDate}T12:00:00`);
     if (isNaN(d.getTime())) return;
     d.setDate(d.getDate() + days);
     const y = d.getFullYear();

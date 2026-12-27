@@ -274,7 +274,7 @@ const BalancesViewComponent: React.FC<Props> = ({
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Salary credited, bonus, trip expense"
+                  placeholder="e.g. Salary credited, rent paid"
                   value={inputNotes}
                   onChange={(e) => setInputNotes(e.target.value)}
                   className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none"

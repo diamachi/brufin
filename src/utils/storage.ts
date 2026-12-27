@@ -1,3 +1,4 @@
+import { instalment } from './financeMath';
 import { preferences } from './preferences';
 /**
  * Application data facade: exposes typed finance reads/writes, preferences, exports, diagnostics, and archiving. Financial records use the local database; lightweight preferences use browser storage.
@@ -437,7 +438,7 @@ export function getRecurringPaymentStatuses(
     });
     const uniqueLegacyName = recNameLower && recList.filter((item) => item.name.toLowerCase().trim() === recNameLower).length === 1;
     const found = exactFound || (uniqueLegacyName ? txList.find((t) =>
-      t?.type === 'Expense' && t.date?.startsWith(monthKey) && t.description?.toLowerCase().trim() === recNameLower
+      !t?.recurringId && t?.type === 'Expense' && t.date?.startsWith(monthKey) && t.description?.toLowerCase().trim() === recNameLower
     ) : undefined);
     const [startYear, startMonthNum] = (rec.startMonth || '').split('-').map(Number);
     const [targetYear, targetMonthNum] = monthKey.split('-').map(Number);
@@ -445,8 +446,11 @@ export function getRecurringPaymentStatuses(
     const duration = Number(rec.durationMonths) || 0;
     const isActive = !rec.startMonth || (monthKey >= rec.startMonth && (!duration || monthOffset < duration));
 
+    const amount = rec.billingType === 'total_split' && rec.totalAmount && duration && isActive
+      ? instalment(rec.totalAmount, duration, monthOffset)
+      : rec.amount;
     return {
-      recurring: rec,
+      recurring: { ...rec, amount },
       isPaid: isActive && !!found,
       isActive,
       transaction: found,
@@ -467,12 +471,17 @@ export function postRecurringPaymentToExpenses(
   const today = getTodayDateString();
   const txDate = today.startsWith(monthKey) ? today : `${monthKey}-01`;
 
+  // An earlier posting can still own this ID after being moved to another month.
+  const baseId = `tx_rec_${rec.id}_${monthKey}`;
+  let id = baseId;
+  let suffix = 0;
+  while (existingTransactions.some(tx => tx.id === id)) id = `${baseId}_${++suffix}`;
   const newTx: Transaction = {
-    id: `tx_rec_${rec.id}_${monthKey}`,
+    id,
     type: 'Expense',
     category: rec.category || 'Subscriptions',
     description: rec.name,
-    amount: rec.amount,
+    amount: status.recurring.amount,
     paymentMode: rec.paymentMode || 'UPI',
     date: txDate,
     timestamp: getCurrentTimestampString(),
@@ -734,7 +743,7 @@ export function getArchivableData(cutoffMonths = 12): ArchivableInfo {
 
 /**
  * Archives all data older than cutoffMonths (1 year) into a JSON or CSV file,
- * downloads it with an accurate structured filename (e.g. PruFin_Archive_2024-01-01_to_2025-01-01.json),
+ * downloads it with an accurate structured filename (e.g. BruFin_Archive_2024-01-01_to_2025-01-01.json),
  * and keeps them in the active database until the user explicitly deletes them.
  */
 export function archiveAndExportOldData(format: 'json' | 'csv' = 'json', cutoffMonths = 12): {

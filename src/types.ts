@@ -20,6 +20,7 @@ export interface CreditCard {
   id: string;
   name: string; // matches paymentMode in sheet e.g. "Credit Card - SBI Cashback"
   shortName: string;
+  previousNames?: string[];
   bank: string;
   last4: string;
   limit: number;

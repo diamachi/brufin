@@ -164,7 +164,7 @@ const NavbarComponent: React.FC<Props> = ({
               type="button"
               data-tour="month-filter"
               onClick={() => setIsMonthMenuOpen((open) => !open)}
-              aria-label={`Filter by month, currently ${formatMonthYear(selectedMonth)}`}
+              aria-label={`Filter by month, currently ${formatMonthYearShort(selectedMonth)}`}
               aria-haspopup="listbox"
               aria-expanded={isMonthMenuOpen}
               aria-controls="month-selector-listbox"

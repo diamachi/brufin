@@ -1,61 +1,46 @@
-/* BruFin service worker: serves navigations from the network with an offline shell fallback, and caches static assets. */
-const CACHE_NAME = 'brufin-shell-v3';
-const PRECACHE_URLS = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+/* Scope cached files to this installation. API responses and authenticated requests never enter Cache Storage. */
+const scope = new URL(self.registration.scope);
+const prefix = `brufin-shell:${scope.pathname}:`;
+const CACHE_NAME = prefix + 'v4';
+const shell = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const shellPaths = new Set(shell.map(path => new URL(path, scope).pathname));
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
-      .then(() => self.skipWaiting()),
-  );
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(shell)).then(() => self.skipWaiting()));
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim()),
-  );
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME &&
+      (key.startsWith(prefix) || /^brufin-shell-v[123]$/.test(key))).map(key => caches.delete(key))))
+    .then(() => self.clients.claim()));
 });
 
-self.addEventListener('fetch', (event) => {
+self.addEventListener('fetch', event => {
   const request = event.request;
-  if (request.method !== 'GET') return;
-
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (request.method !== 'GET' || request.headers.has('Authorization') ||
+      url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  const page = request.mode === 'navigate' && (url.pathname === scope.pathname || url.pathname === scope.pathname + 'index.html');
+  if (!page && !shellPaths.has(url.pathname) && !url.pathname.startsWith(scope.pathname + 'assets/')) return;
 
-  // Navigations: prefer fresh HTML, fall back to the cached app shell when offline.
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html'))),
-    );
-    return;
-  }
-
-  // Static assets: cache-first, then update the cache in the background.
-  event.respondWith(
-    caches.match(request).then((cached) => {
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const key = page ? './index.html' : request;
+    if (!page) {
+      const cached = await cache.match(key);
       if (cached) return cached;
-      return fetch(request)
-        .then((response) => {
-          if (response.ok && response.type === 'basic') {
-            const copy = response.clone();
-            void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match('./index.html'));
-    }),
-  );
+    }
+    let response;
+    try {
+      response = await fetch(request);
+    } catch (error) {
+      if (page) return (await cache.match(key)) || Response.error();
+      throw error;
+    }
+    if (response.ok && response.type === 'basic' && !response.redirected && !/no-store/i.test(response.headers.get('Cache-Control') || '')) {
+      try { await cache.put(key, response.clone()); } catch { /* A full cache must not block an online response. */ }
+    }
+    return response;
+  })());
 });

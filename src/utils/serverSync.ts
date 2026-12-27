@@ -1,3 +1,4 @@
+import { validateSnapshot } from './validateData';
 import { browserDemoOnly } from './installMode';
 /**
  * Optional server synchronization: tracks the common revision, merges local and remote snapshots, and preserves unresolved conflicts for user choice. Standalone use does not require this module to contact a server.
@@ -115,7 +116,7 @@ export function setHttpServerAllowed(allowed: boolean): void {
 function assertHttpServerAllowed(serverUrl: string): void {
   if (!Capacitor.isNativePlatform() || !serverUrl.toLowerCase().startsWith('http://')) return;
   if (!isHttpServerAllowed()) {
-    throw new Error('This QR uses HTTP. Turn on “Allow HTTP for trusted LAN/VPN” before pairing. HTTP does not encrypt your BruFin data or access token.');
+    throw new Error('This server uses HTTP. Turn on “Allow HTTP for trusted LAN/VPN” before connecting. HTTP does not encrypt your BruFin data or access token.');
   }
 }
 
@@ -150,8 +151,19 @@ function itemKey(section: keyof LocalDatabaseData, item: unknown): string {
   return item && typeof item === 'object' && 'id' in item ? String((item as { id: unknown }).id) : '';
 }
 
+/** SQLite returns rows by ID, whereas the UI keeps entry order. Ordering alone is not an edit. */
+export function sameSnapshot(a: LocalDatabaseData, b: LocalDatabaseData): boolean {
+  return a.monthlyTarget === b.monthlyTarget && arraySections.every(section => {
+    const left = a[section] as unknown[];
+    const right = b[section] as unknown[];
+    if (left.length !== right.length) return false;
+    const rows = new Map(right.map(item => [itemKey(section, item), item]));
+    return left.every(item => equal(item, rows.get(itemKey(section, item))));
+  });
+}
+
 /** Compare each record against the shared base. Accept one-sided changes and retain competing changes as explicit conflicts. */
-function mergeSnapshots(base: LocalDatabaseData, local: LocalDatabaseData, remote: LocalDatabaseData) {
+export function mergeSnapshots(base: LocalDatabaseData, local: LocalDatabaseData, remote: LocalDatabaseData) {
   const merged = cloneData(remote);
   const conflicts: SyncConflict[] = [];
   for (const section of arraySections) {
@@ -211,6 +223,7 @@ async function request<T>(path: string, init: RequestInit = {}, config = parseCo
   try {
     response = await fetch(`${config.serverUrl}${path}`, {
       ...init,
+      cache: 'no-store',
       headers: {
         Authorization: `Bearer ${config.token}`,
         'Content-Type': 'application/json',
@@ -232,7 +245,14 @@ async function request<T>(path: string, init: RequestInit = {}, config = parseCo
 
 /** Get remote. Returns the value derived from the inputs and state below. */
 async function getRemote(config?: ServerSyncConfig | null): Promise<ServerState> {
-  return request<ServerState>('/api/state', {}, config);
+  const result = await request<ServerState>('/api/state', {}, config);
+  if (!Number.isSafeInteger(result.revision) || result.revision < 0 ||
+      (result.data !== null && (!result.data || !arraySections.every(key => Array.isArray(result.data?.[key])) ||
+        !Number.isFinite(result.data.monthlyTarget) || result.data.monthlyTarget <= 0))) {
+    throw new Error('Invalid server snapshot. Check the server URL and version.');
+  }
+  if (result.data) validateSnapshot(result.data);
+  return result;
 }
 
 async function pushSnapshot(data: LocalDatabaseData, baseRevision: number, config?: ServerSyncConfig | null) {
@@ -246,6 +266,9 @@ async function pushSnapshot(data: LocalDatabaseData, baseRevision: number, confi
       data,
     }),
   }, activeConfig);
+  if (response._status !== 409 && (!Number.isSafeInteger(response.revision) || response.revision <= baseRevision || !response.data)) {
+    throw new Error('Server did not confirm the saved revision.');
+  }
   return response;
 }
 
@@ -270,6 +293,7 @@ export async function isServerBootstrapAvailable(serverUrlInput: string): Promis
   const serverUrl = serverUrlInput.trim().replace(/\/+$/, '');
   if (!/^https?:\/\//i.test(serverUrl)) return false;
   try {
+    assertHttpServerAllowed(serverUrl);
     const response = await fetch(`${serverUrl}/api/health`, { cache: 'no-store' });
     const payload = await response.json().catch(() => ({}));
     return response.ok && payload.bootstrapAvailable === true;
@@ -281,6 +305,7 @@ export async function isServerBootstrapAvailable(serverUrlInput: string): Promis
 export async function claimServerBootstrap(serverUrlInput: string): Promise<string> {
   const serverUrl = serverUrlInput.trim().replace(/\/+$/, '');
   if (!/^https?:\/\//i.test(serverUrl)) throw new Error('Enter a valid BruFin server URL.');
+  assertHttpServerAllowed(serverUrl);
   const response = await fetch(`${serverUrl}/api/bootstrap/claim`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -298,6 +323,7 @@ export async function createServerPairingCode(serverUrlInput: string, tokenInput
   const serverUrl = serverUrlInput.trim().replace(/\/+$/, '');
   const token = tokenInput.trim();
   if (!/^https?:\/\//i.test(serverUrl) || !token) throw new Error('Connect to your server before pairing another device.');
+  assertHttpServerAllowed(serverUrl);
   const response = await fetch(`${serverUrl}/api/pairing`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -420,8 +446,10 @@ export async function syncNow(): Promise<void> {
         return;
       }
       for (let attempt = 0; attempt < 3; attempt++) {
-        const local = cloneData(getLocalDatabaseData());
         const remote = await getRemote(config);
+        if (parseConfig()?.clientId !== config.clientId) return;
+        // Read after network I/O so edits made while awaiting the server participate in the merge.
+        const local = cloneData(getLocalDatabaseData());
         if (!remote.data) {
           const initial = await pushSnapshot(local, remote.revision, config);
           if (initial._status === 409) continue;
@@ -429,7 +457,7 @@ export async function syncNow(): Promise<void> {
           setStatus({ configured: true, state: 'connected', pending: false, conflicts: [], revision: initial.revision, message: 'Connected · up to date', lastSyncedAt: new Date().toISOString() });
           return;
         }
-        const localChanged = !equal(local, base.data);
+        const localChanged = !sameSnapshot(local, base.data);
         const serverChanged = remote.revision !== base.revision;
         if (!localChanged && serverChanged) {
           await applyRemoteData(remote.data);
@@ -446,15 +474,17 @@ export async function syncNow(): Promise<void> {
             setStatus({ configured: true, state: 'conflict', pending: true, conflicts, revision: remote.revision, message: `${conflicts.length} sync conflict${conflicts.length === 1 ? '' : 's'} need review` });
             return;
           }
-          if (equal(merged, remote.data)) {
+          if (sameSnapshot(merged, remote.data)) {
             await applyRemoteData(remote.data);
             await setBase(remote.revision, remote.data);
             setStatus({ configured: true, state: 'connected', pending: false, conflicts: [], revision: remote.revision, message: 'Connected · up to date', lastSyncedAt: new Date().toISOString() });
             return;
           }
-          await applyRemoteData(merged);
+          const beforePush = localChangeEpoch;
           const pushed = await pushSnapshot(merged, remote.revision, config);
-          if (pushed._status === 409) continue;
+          if (pushed._status === 409 || beforePush !== localChangeEpoch) continue;
+          if (parseConfig()?.clientId !== config.clientId) return;
+          await applyRemoteData(merged);
           await setBase(pushed.revision, pushed.data || merged);
           setStatus({ configured: true, state: 'connected', pending: false, conflicts: [], revision: pushed.revision, message: 'Connected · up to date', lastSyncedAt: new Date().toISOString() });
           return;
