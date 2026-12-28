@@ -153,7 +153,7 @@ const NavbarComponent: React.FC<Props> = ({
                     : 'pointer-events-none max-h-0 -translate-y-1 opacity-0'
                 }`}
               >
-                <div className="rounded-2xl border border-[var(--brufin-line)]/90 bg-[var(--brufin-canvas)]/95 p-2.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl dark:border-[var(--brufin-line)]/90 dark:bg-[#202328]/95 dark:shadow-black/40">
+                <div className="rounded-2xl border border-[var(--brufin-line)]/90 bg-[var(--brufin-canvas)]/95 p-2.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl dark:border-[var(--brufin-line)]/90 dark:bg-[var(--brufin-surface)] dark:shadow-black/40">
                   {children}
                 </div>
               </div>
@@ -172,7 +172,7 @@ const NavbarComponent: React.FC<Props> = ({
               aria-haspopup="listbox"
               aria-expanded={isMonthMenuOpen}
               aria-controls="month-selector-listbox"
-              className="flex h-9 w-[108px] items-center gap-1 rounded-xl border border-[var(--brufin-line)] bg-white/95 px-1.5 text-left text-xs font-semibold text-slate-800 shadow-sm transition-colors hover:border-[#D8C8BC] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brufin-accent-ink)]/50 dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface)] dark:text-[var(--brufin-on-dark)] dark:hover:border-[var(--brufin-line)] dark:hover:bg-[var(--brufin-surface-alt)] min-[380px]:w-[112px] min-[380px]:h-10 min-[380px]:w-[118px] min-[380px]:gap-1.5 min-[380px]:px-2 sm:h-11 sm:w-[152px] sm:gap-2 sm:px-2.5"
+              className="flex h-9 w-[108px] items-center gap-1 rounded-xl border border-[var(--brufin-line)] bg-white/95 px-1.5 text-left text-xs font-semibold text-slate-800 shadow-sm transition-colors hover:border-[var(--brufin-accent-border)] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brufin-accent-ink)]/50 dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface)] dark:text-[var(--brufin-on-dark)] dark:hover:border-[var(--brufin-line)] dark:hover:bg-[var(--brufin-surface-alt)] min-[380px]:w-[112px] min-[380px]:h-10 min-[380px]:w-[118px] min-[380px]:gap-1.5 min-[380px]:px-2 sm:h-11 sm:w-[152px] sm:gap-2 sm:px-2.5"
             >
               <Calendar className="h-3.5 w-3.5 shrink-0 text-[var(--brufin-accent-ink)]" />
               <span className="min-w-0 flex-1 break-words">{formatMonthYearShort(selectedMonth)}</span>
@@ -206,7 +206,7 @@ const NavbarComponent: React.FC<Props> = ({
                   : 'pointer-events-none max-h-0 -translate-y-1 opacity-0'
               }`}
             >
-              <div className="overflow-hidden rounded-2xl border border-[var(--brufin-line)] bg-[var(--brufin-canvas)]/95 p-1.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl dark:border-[var(--brufin-line)] dark:bg-[#202328]/95 dark:shadow-black/40">
+              <div className="overflow-hidden rounded-2xl border border-[var(--brufin-line)] bg-[var(--brufin-canvas)]/95 p-1.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface)] dark:shadow-black/40">
                 <div className="px-2.5 pb-1.5 pt-2 text-xs font-bold tracking-[0.14em] text-slate-400 dark:text-slate-500">
                   FILTER BY MONTH
                 </div>

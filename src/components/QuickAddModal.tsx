@@ -233,11 +233,11 @@ export const QuickAddModal: React.FC<Props> = ({
         aria-modal="true"
         aria-labelledby="quick-add-title"
         tabIndex={-1}
-        className="w-full max-w-lg max-h-[92vh] sm:max-h-[85vh] bg-white dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden text-slate-800 dark:text-slate-100 outline-none"
+        className="w-full max-w-lg max-h-[92vh] sm:max-h-[85vh] bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden text-slate-800 dark:text-slate-100 outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-2 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between bg-white dark:bg-[var(--brufin-surface-alt)] sticky top-0 z-10">
+        <div className="px-5 py-2 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between bg-[var(--brufin-surface)] sticky top-0 z-10">
           <div className="flex items-center space-x-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[var(--brufin-accent-bg)]" />
             <h2 id="quick-add-title" className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
@@ -256,7 +256,7 @@ export const QuickAddModal: React.FC<Props> = ({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="min-h-0 flex flex-col">
-          <div className="overflow-y-auto px-5 py-3 space-y-3">
+          <div className="overflow-y-auto px-5 pt-3 pb-6 space-y-3">
           {error && (
             <div role="alert" className="sticky top-0 z-10 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-medium">
               {error}
@@ -300,17 +300,6 @@ export const QuickAddModal: React.FC<Props> = ({
             setCopying(true); setDate(getTodayDateString()); setError('');
           }}>Copy as new entry</button>}
           {copying && <p className="text-xs">New copy dated today. The original will stay unchanged.</p>}
-          {!initialData && frequent.length > 0 && <div>
-            <p className="bf-label">Frequent</p>
-            <div className="flex gap-2 overflow-auto py-1">
-              {frequent.slice(0,4).map(t => <button className="bf-btn shrink-0 w-[48%] text-left" type="button" key={t.id}
-                onClick={() => { setDescription(t.description); setCategory(t.category); setPaymentMode(t.paymentMode);
-                  setAmount(String(t.amount)); setError(''); }}>
-                <span className="block truncate">{t.description || t.category}</span>
-                <span className="flex gap-1 font-normal"><span>{formatINR(t.amount)}</span><span className="truncate">· {t.paymentMode.replace('Credit Card - ','')}</span></span>
-              </button>)}
-            </div>
-          </div>}
           {/* Amount Input */}
           <div>
             <label htmlFor="quick-add-amount" className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
@@ -563,7 +552,7 @@ export const QuickAddModal: React.FC<Props> = ({
           <details className="bf-choice">
             <summary><span>Date & notes</span><b>{date===getTodayDateString()?'Today':date}{remarks?' · 1 note':''}</b></summary>
           {/* Date Picker */}
-          <div>
+          <div className="pt-2">
             <div className="flex items-center justify-between mb-2">
               <label htmlFor="quick-add-date" className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                 Date
@@ -589,7 +578,7 @@ export const QuickAddModal: React.FC<Props> = ({
 
           {/* Remarks / Custom Labels */}
           <div>
-            <label htmlFor="quick-add-remarks" className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+            <label htmlFor="quick-add-remarks" className="block mt-5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
               Notes
             </label>
             <input
@@ -605,7 +594,7 @@ export const QuickAddModal: React.FC<Props> = ({
           </details>
           </div>
           {/* Action Buttons */}
-          <div className="px-5 py-3 flex items-center justify-between gap-3 border-t border-[var(--brufin-line)] dark:border-[var(--brufin-line)]">
+          <div style={{paddingBottom: "calc(1.25rem + var(--app-safe-bottom, 0px))"}} className="px-5 pt-4 flex items-center justify-between gap-3 border-t border-[var(--brufin-line)] dark:border-[var(--brufin-line)]">
             <button
               type="button"
               onClick={editing ? onClose : handleClear}

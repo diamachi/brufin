@@ -716,7 +716,7 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-canvas)] text-slate-800 dark:text-[var(--brufin-on-dark)] flex flex-col justify-between selection:bg-[var(--brufin-accent-soft)] selection:text-[#202322] dark:selection:bg-[var(--brufin-accent-bg)]/30 dark:selection:text-[var(--brufin-accent-ink)] font-sans antialiased transition-colors duration-200">
+    <div className="min-h-screen bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-canvas)] text-slate-800 dark:text-[var(--brufin-on-dark)] flex flex-col justify-between selection:bg-[var(--brufin-accent-soft)] selection:text-slate-900 dark:selection:bg-[var(--brufin-accent-bg)]/30 dark:selection:text-[var(--brufin-accent-ink)] font-sans antialiased transition-colors duration-200">
       {update.preflight !== null && <UpdateCheck update={update} />}
       {/* Toast Notification */}
       {toast && (

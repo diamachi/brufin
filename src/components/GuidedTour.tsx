@@ -330,7 +330,7 @@ export const GuidedTour: React.FC<Props> = ({ isOpen, isDemoMode = false, onClos
                   className={`block h-1.5 rounded-full transition-all duration-200 ${
                     index === stepIndex
                       ? 'w-5 bg-[var(--brufin-accent-bg)]'
-                      : 'w-1.5 bg-slate-300 hover:bg-slate-400 dark:bg-[var(--brufin-line)] dark:hover:bg-[#55483D]'
+                      : 'w-1.5 bg-slate-300 hover:bg-slate-400 dark:bg-[var(--brufin-line)] dark:hover:bg-[var(--brufin-hover-dark)]'
                   }`}
                 />
               </button>

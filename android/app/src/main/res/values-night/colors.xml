@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Native Android resource for colors. Referenced by the app manifest, theme, or native layout. -->
+<resources>
+    <color name="colorPrimary">#9A5340</color>
+    <color name="colorPrimaryDark">#151312</color>
+    <color name="colorAccent">#E7A48D</color>
+    <color name="controlHighlight">#33E7A48D</color>
+    <color name="textHighlight">#40E7A48D</color>
+</resources>

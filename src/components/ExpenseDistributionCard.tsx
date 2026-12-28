@@ -2,7 +2,7 @@ import { OptionPicker } from './CardPicker';
 import { Range, inPeriod, periodLabel, periodDays } from './Range';
 import { Privacy } from './Privacy';
 /**
- * Aggregates expense categories into the primary horizontal bar breakdown, including amounts and relative shares.
+ * Shows expense shares with selectable segments and a keyboard-accessible legend.
  */
 import { Entries } from './WorkspaceTools';
 import React, { useState, useMemo } from 'react';
@@ -15,8 +15,8 @@ import {
 } from 'lucide-react';
 import { Transaction } from '../types';
 import { formatINR, formatMonthYear, formatDateLabel, getTodayDateString } from '../utils/dateUtils';
-import { EXPENSE_CATEGORIES, getCategoryMeta, getThemedCategoryColor } from '../utils/categories';
-import { CategoryIcon } from './CategoryIcon';
+import { EXPENSE_CATEGORIES } from '../utils/categories';
+
 
 export type DistributionFilterMode = 'monthly' | 'day_wise' | 'specific_date';
 export type DistributionChartMode = 'category' | 'method';
@@ -133,9 +133,9 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
       .map(([name, data]) => {
         const percent = totalExpenseAmount > 0 ? (data.amount / totalExpenseAmount) * 100 : 0;
         const avgDaily = Math.round(data.amount / daysElapsed);
-        const meta = getCategoryMeta(name);
+
         const color = getCategoryChartColor(name);
-        return { name, amount: data.amount, count: data.count, percent, avgDaily, meta, color };
+        return { name, amount: data.amount, count: data.count, percent, avgDaily, color };
       })
       .sort((a, b) => b.amount - a.amount);
   }, [activeExpenses, totalExpenseAmount, daysElapsed]);
@@ -161,6 +161,18 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
   }, [activeExpenses, totalExpenseAmount, daysElapsed]);
 
   // Helpers to shift specific date by +/- 1 day
+  const groups = chartMode === 'category' ? categoryBreakdown : methodBreakdown;
+  let offset = 0;
+  const slices = groups.map(item => {
+    const gap = groups.length === 1 ? 0 : Math.min(0.55, item.percent / 6);
+    const start = offset + gap / 2;
+    offset += item.percent;
+    return { ...item, start, arc: item.percent - gap };
+  });
+  const keyFor = (name:string) => JSON.stringify([chartMode,filterMode,specificDate,name]);
+  const selected = slices.find(item => keyFor(item.name) === expanded);
+  const toggle = (name:string) => expand(selected?.name === name ? '' : keyFor(name));
+
   const handleShiftDate = (days: number) => {
     if (!specificDate) return;
     const d = new Date(`${specificDate}T12:00:00`);
@@ -198,23 +210,16 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
               )}
               {filterMode === 'day_wise' && (
                 <span className="text-xs sm:text-xs font-bold px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
-                  {daysElapsed} {daysElapsed === 1 ? 'day' : 'days'} velocity
+                  {daysElapsed} {daysElapsed === 1 ? 'day' : 'days'} average
                 </span>
               )}
               {filterMode === 'specific_date' && (
-                <span className="text-xs sm:text-xs font-bold px-1.5 py-0.2 rounded bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300">
+                <span className="text-xs sm:text-xs font-bold px-1.5 py-0.2 rounded bg-[var(--brufin-accent-soft)] text-[var(--brufin-accent-ink)]">
                   Single Day
                 </span>
               )}
             </div>
-            <p className="hidden sm:block text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
-              {subtitle ||
-                (filterMode === 'monthly'
-                  ? (period ? 'Selected date range' : 'Monthly totals & distribution')
-                  : filterMode === 'day_wise'
-                  ? 'Average daily velocity across categories'
-                  : `Expenses on ${formatDateLabel(specificDate)}`)}
-            </p>
+            {subtitle && <p className="text-xs">{subtitle}</p>}
           </div>
         </div>
 
@@ -277,12 +282,6 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
             </button>
           </div>
 
-          <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-            {formatDateLabel(specificDate)} •{' '}
-            <span className="font-bold text-[var(--brufin-accent-deep)] dark:text-[var(--brufin-accent-ink)]">
-              {formatINR(totalExpenseAmount)}
-            </span>
-          </div>
         </div>
       )}
 
@@ -300,158 +299,40 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between px-1 py-1">
-            <div>
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                {chartMode === 'category' ? 'Spending by Category' : 'Spending by Payment Method'}
-              </p>
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-                {activeExpenses.length} {activeExpenses.length === 1 ? 'transaction' : 'transactions'}
-                {filterMode === 'day_wise' ? ` · ${daysElapsed} ${daysElapsed === 1 ? 'day' : 'days'}` : ''}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-xs font-bold text-slate-400 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider">
-                {filterMode === 'day_wise' ? 'Daily Average' : 'Total'}
-              </p>
-              <p className="text-sm font-black text-[var(--brufin-accent-deep)] dark:text-[var(--brufin-accent-ink)] tracking-tight">
-                {formatINR(filterMode === 'day_wise' ? Math.round(totalExpenseAmount / daysElapsed) : totalExpenseAmount)}
-              </p>
-            </div>
-          </div>
-
-          <div className="divide-y-0">
-              {(chartMode === 'category' ? categoryBreakdown : methodBreakdown).map((item: any) => {
-                const color = item.color;
-                const key = JSON.stringify([chartMode,filterMode,specificDate,item.name]);
-                return (
-                  <div
-                    key={item.name}
-                    className="space-y-1.5 border-b border-[var(--brufin-line)]/70 py-2.5 last:border-b-0 dark:border-[var(--brufin-line)]/70 sm:space-y-2"
-                  >
-                    <button type="button" aria-expanded={expanded===key}
-                      onClick={()=>expand(expanded===key?'':key)}
-                      className="flex w-full text-left items-center justify-between gap-2 text-xs cursor-pointer">
-                      <div className="flex min-w-0 items-center space-x-2 sm:space-x-2.5">
-                        {item.meta ? (
-                          <div
-                            className="w-6 h-6 sm:w-7 sm:h-7 rounded-xl bg-slate-100 dark:bg-[#30353D] flex items-center justify-center shrink-0 border border-black/5 dark:border-white/5"
-                            style={{ color }}
-                          >
-                            <CategoryIcon name={item.meta.icon} className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                          </div>
-                        ) : (
-                          <span
-                            className="w-3 h-3 rounded-full shrink-0"
-                            style={{ backgroundColor: color }}
-                          />
-                        )}
-                        <div className="min-w-0 break-words">
-                          <span className="font-bold text-slate-800 dark:text-[var(--brufin-on-dark)] break-words block">
-                            {item.name} <span aria-hidden="true">{expanded===key?'−':'+'}</span>
-                          </span>
-                          <span className="hidden sm:block text-xs text-slate-400 dark:text-[var(--brufin-muted-on-dark)]">
-                            {item.count} {item.count === 1 ? 'transaction' : 'transactions'}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="text-right shrink-0 space-y-0.5">
-                        <div className="flex items-center justify-end space-x-1.5">
-                          <span className="font-black text-slate-900 dark:text-white">
-                            {formatINR(item.amount)}
-                          </span>
-                          <span className="text-xs font-bold px-1.5 py-0.2 rounded bg-slate-200 dark:bg-[var(--brufin-surface)] text-slate-700 dark:text-[var(--brufin-accent-ink)]">
-                            {item.percent.toFixed(1)}%
-                          </span>
-                        </div>
-                        {filterMode === 'day_wise' && (
-                          <div className="text-xs font-bold text-[var(--brufin-accent-deep)] dark:text-[var(--brufin-accent-ink)]">
-                            ~{formatINR(item.avgDaily)}/day
-                          </div>
-                        )}
-                      </div>
-                    </button>
-
-                    {/* Ranked share bar */}
-                    <div
-                      onClick={()=>expand(expanded===key?'':key)}
-                      className="cursor-pointer w-full h-2 bg-slate-200/80 dark:bg-[#30353D] rounded-full overflow-hidden"
-                      role="progressbar"
-                      aria-label={`${item.name} share of expenses`}
-                      aria-valuenow={Math.round(item.percent)}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                    >
-                      <div
-                        className="h-full rounded-full transition-all duration-300"
-                        style={{
-                          width: `${Math.min(100, Math.max(0, item.percent))}%`,
-                          backgroundColor: color,
-                        }}
-                      />
-                    </div>
-                    {expanded===key && <Entries rows={activeExpenses.filter(t=>
-                      (chartMode==='category'?t.category:t.paymentMode)===item.name)} edit={t=>onEditTransaction?.(t)}/>}
-                  </div>
-                );
-              })}
-          </div>
-
-          {/* Specific Date: List of transactions on that date */}
-          {filterMode === 'specific_date' && activeExpenses.length > 0 && (
-            <div className="pt-2 border-t border-[var(--brufin-line)]/40 dark:border-[var(--brufin-line)] space-y-2">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-                Transactions on {formatDateLabel(specificDate)} ({activeExpenses.length})
-              </span>
-              <div>
-                {activeExpenses.map((t) => {
-                  const meta = getCategoryMeta(t.category);
-                  const categoryColor = getThemedCategoryColor(meta.name, meta.color);
-                  return (
-                    <div
-                      key={t.id}
-                      onClick={() => onEditTransaction?.(t)}
-                      role={onEditTransaction ? 'button' : undefined}
-                      tabIndex={onEditTransaction ? 0 : undefined}
-                      onKeyDown={(event) => {
-                        if (!onEditTransaction) return;
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          onEditTransaction(t);
-                        }
-                      }}
-                      className={`flex items-center justify-between gap-2 border-b border-[var(--brufin-line)]/60 py-2.5 last:border-b-0 dark:border-[var(--brufin-line)] ${
-                        onEditTransaction ? 'cursor-pointer rounded-lg px-1 transition-colors hover:bg-[var(--brufin-canvas)] dark:hover:bg-[var(--brufin-surface-alt)]' : ''
-                      }`}
-                    >
-                      <div className="flex items-center space-x-2.5 min-w-0">
-                        <div
-                          className="category-chip w-6 h-6 rounded-lg flex items-center justify-center shrink-0"
-                          style={{ '--cat-color': categoryColor } as React.CSSProperties}
-                        >
-                          <CategoryIcon name={meta.icon} className="w-3 h-3" />
-                        </div>
-                        <div className="break-words">
-                          <span className="text-xs font-bold text-slate-800 dark:text-white break-words block">
-                            {t.description || t.category}
-                          </span>
-                          <span className="text-xs text-slate-400">
-                            {t.paymentMode || 'Cash'} {t.remarks ? `• ${t.remarks}` : ''}
-                          </span>
-                        </div>
-                      </div>
-                      <span className="text-xs font-black text-[var(--brufin-accent-deep)] dark:text-[var(--brufin-accent-ink)] shrink-0">
-                        {formatINR(t.amount)}
-                      </span>
-                    </div>
-                  );
-                })}
+        <>
+          <div className="grid items-center gap-4 sm:grid-cols-[minmax(12rem,2fr)_3fr]">
+            <div className="relative mx-auto w-full max-w-[12rem] sm:max-w-[15rem]">
+              <svg viewBox="0 0 120 120" aria-hidden="true" className="w-full -rotate-90">
+                {slices.map(item => (
+                  <circle key={item.name} cx="60" cy="60" r="48" fill="none" pathLength="100"
+                    stroke={item.color} strokeWidth={selected===item?21:16}
+                    strokeDasharray={item.arc+' '+(100-item.arc)} strokeDashoffset={-item.start}
+                    opacity={!selected || selected===item?1:0.4}
+                    className="cursor-pointer transition-opacity" onClick={()=>toggle(item.name)}/>
+                ))}
+              </svg>
+              <div aria-live="polite" className="pointer-events-none absolute inset-[20%] flex flex-col justify-center text-center text-xs">
+                <span>{filterMode==='day_wise'?'Daily average':selected?'Selected':'Total spent'}</span>
+                <strong className="text-base break-words">{formatINR(filterMode==='day_wise' ? selected?.avgDaily ?? Math.round(totalExpenseAmount/daysElapsed) : selected?.amount ?? totalExpenseAmount)}</strong>
               </div>
             </div>
-          )}
-        </div>
+            <div key={JSON.stringify([chartMode, filterMode, specificDate, selectedMonth, period])}
+              role="group" aria-label="Expense shares, highest first"
+              className="max-h-[8.25rem] overflow-y-auto snap-y snap-mandatory">
+              {slices.map(item=><button key={item.name} type="button" aria-expanded={selected===item}
+                className="flex h-11 snap-start w-full items-center gap-3 rounded-xl px-3 text-left text-xs hover:bg-[var(--brufin-surface-alt)] aria-expanded:bg-[var(--brufin-surface-alt)]"
+                onClick={()=>toggle(item.name)}>
+                <span className="size-3 shrink-0 rounded-full" style={{backgroundColor:item.color}}/>
+                <span title={item.name} className="grow min-w-0 font-semibold line-clamp-2 leading-4 break-words">{item.name}</span>
+                <span>{item.percent < 0.1 ? '<0.1' : +item.percent.toFixed(1)}%</span>
+              </button>)}
+            </div>
+          </div>
+          {selected && <div className="border-t border-[var(--brufin-line)] pt-3 text-xs">
+            <strong>{selected.name} · {formatINR(selected.amount)}</strong>
+            <Entries key={expanded} rows={activeExpenses.filter(t=>(chartMode==='category'?t.category:t.paymentMode)===selected.name)} edit={t=>onEditTransaction?.(t)}/>
+          </div>}
+        </>
       )}
     </div>
   );

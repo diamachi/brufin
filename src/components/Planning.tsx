@@ -42,7 +42,7 @@ function usePlans(plans: Plan[]) {
   return { change, busy, message };
 }
 
-export function Statement({
+export function PayBill({
   cardId,
   statement,
   spent,
@@ -57,73 +57,13 @@ export function Statement({
   const existing = plans.find((p): p is Bill => p.kind === 'bill' && p.id === id);
   const { change, busy, message } = usePlans(plans);
   const remaining = Math.round((spent - (existing?.paid ?? 0)) * 100) / 100;
-  return (
-    <details className="bf-panel">
-      <summary className="cursor-pointer font-bold py-2">
-        Statement balance · {money(Math.max(remaining, 0))}
-        <span className="block mt-1 font-normal">
-          {existing
-            ? 'Paid ' +
-              money(existing.paid) +
-              ' · ' +
-              (remaining <= 0
-                ? 'Settled'
-                : (existing.due < getTodayDateString() ? 'Overdue since ' : 'Due ') +
-                  formatDateLabel(existing.due))
-            : 'Set due date & record payments'}
-        </span>
-      </summary>
-      <form
-        key={JSON.stringify(existing)}
-        className="bf-form"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const fields = new FormData(e.currentTarget);
-          await change({
-            kind: 'bill',
-            id,
-            cardId,
-            statement,
-            due: String(fields.get('due')),
-            paid: Number(fields.get('paid')),
-          });
-        }}
-      >
-        <p className="col-span-full">
-          For purchases in this cycle only. Enter the cumulative amount paid. This does not add an expense or
-          send money.
-        </p>
-        {remaining < 0 && (
-          <p className="col-span-full">Payments exceed recorded spending by {money(-remaining)}.</p>
-        )}
-        <label>
-          Due date
-          <input type="date" name="due" required min={statement} defaultValue={existing?.due} />
-        </label>
-        <label>
-          Total paid (₹)
-          <input
-            name="paid"
-            type="number"
-            inputMode="decimal"
-            required
-            min="0"
-            step="0.01"
-            defaultValue={existing?.paid ?? 0}
-          />
-        </label>
-        <button className="bf-btn bf-main" disabled={busy}>
-          Save payment
-        </button>
-        {existing && (
-          <button type="button" className="bf-btn" onClick={() => change(existing, true)}>
-            Remove payment
-          </button>
-        )}
-      </form>
-      <p role="status">{message}</p>
-    </details>
-  );
+  return <div className="flex items-center justify-end gap-2">
+    <span role="status" className="text-xs">{message.startsWith('Could') ? message : ''}</span>
+    <button className="bf-btn bill-paid" disabled={busy || remaining <= 0}
+      onClick={() => change({ kind: 'bill', id, statement, cardId, due: existing?.due ?? statement, paid: spent })}>
+      {remaining <= 0 ? (spent > 0 ? '✓ Bill paid' : 'Nothing to pay') : 'Paid the bill'}
+    </button>
+  </div>;
 }
 
 function Goals({ plans }: { plans: Plan[] }) {
@@ -373,7 +313,7 @@ export function Planning({
                 <b>{data.creditCards.find((c) => c.id === bill.cardId)?.shortName || 'Previous card'}</b> ·
                 Statement {formatDateLabel(bill.statement)}
                 <p>
-                  Due {formatDateLabel(bill.due)} · Paid {money(bill.paid)}
+                  Paid {money(bill.paid)}
                 </p>
               </div>
               <button className="bf-btn" onClick={() => change(bill, true)}>

@@ -28,7 +28,7 @@ interface Props {
 export function CardFace({ card, onEdit, onDelete }: Props) {
   const tone = cardTones.find(t => t.id === card.cardTone) ?? cardTones[0];
   return (
-    <div aria-live="polite" className="relative isolate space-y-5 overflow-hidden rounded-3xl bg-[var(--brufin-surface)] p-5 text-xs text-slate-600 shadow-sm dark:text-[var(--brufin-muted-on-dark)] sm:p-6">
+    <div aria-live="polite" className="relative isolate space-y-3 overflow-hidden rounded-3xl bg-[var(--brufin-surface)] p-5 text-xs text-slate-600 shadow-sm dark:text-[var(--brufin-muted-on-dark)] sm:p-4">
       <div aria-hidden="true" className={`pointer-events-none absolute inset-0 -z-10 m-0 rounded-[inherit] ${tone.style}`}>
         <div className="absolute inset-0 rounded-[inherit] border border-current opacity-60" />
         <svg viewBox="0 0 300 170" className="absolute right-0 top-12 w-[35%] max-w-[16rem] opacity-40 sm:top-9" fill="none" stroke="currentColor">
@@ -54,10 +54,10 @@ export function CardFace({ card, onEdit, onDelete }: Props) {
         </div>
       </div>
       <div className="space-y-1">
-        <p className="font-bold uppercase tracking-wider">Spent this cycle</p>
+        <p className="font-bold uppercase tracking-wider">Unpaid this cycle</p>
         <p>{formatDateLabel(card.cycleStart)} – {formatDateLabel(card.cycleEnd)}</p>
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <strong className="break-words text-3xl font-black tracking-tight text-slate-900 dark:text-[var(--brufin-on-dark)]">{formatINR(card.spent)}</strong>
+          <strong className="break-words text-3xl font-black tracking-tight text-slate-900 dark:text-[var(--brufin-on-dark)]">{formatINR(card.outstanding)}</strong>
           <span> / {formatINR(card.limit)} limit</span>
         </div>
       </div>

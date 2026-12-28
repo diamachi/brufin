@@ -15,15 +15,15 @@ import {
   X,
 } from 'lucide-react';
 import { Transaction, CreditCard } from '../types';
-import { formatINR, formatDateLabel, formatMonthYear, getCurrentMonthKey } from '../utils/dateUtils';
+import { formatINR, formatDateLabel, getCurrentMonthKey } from '../utils/dateUtils';
 import { getCategoryMeta, getThemedCategoryColor } from '../utils/categories';
 import { CategoryIcon } from './CategoryIcon';
 import { cardForPayment, statementBalance } from '../utils/financeMath';
 import { CardPicker } from './CardPicker';
 import { CardFace, cardTones } from './CardFace';
-import { ScreenToolbar } from './ScreenHeaders';
 
-import { Statement } from './Planning';
+
+import { PayBill } from './Planning';
 interface Props {
   plans: import('../types').Plan[];
   creditCards: CreditCard[];
@@ -225,32 +225,12 @@ const CreditCardsViewComponent: React.FC<Props> = ({
   const totalSpentAcrossAll = cardStats.reduce((sum, c) => sum + c.spent, 0);
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="space-y-3 animate-fadeIn">
       {/* 1. Header Overview Bar */}
-      <ScreenToolbar
-        icon={CardIcon}
-        title="Credit Cards"
-        subtitle={
-          <>
-            Cycle spending across cards{' '}
-            <strong className="font-bold text-slate-800 dark:text-[var(--brufin-on-dark)]">
-              {formatINR(totalSpentAcrossAll)}
-            </strong>{' '}
-            ({selectedMonth === 'All' ? 'Latest statements' : formatMonthYear(selectedMonth)})
-          </>
-        }
-        meta={cardStats.length > 0 ? `${safeIndex + 1} / ${cardStats.length}` : undefined}
-        action={
-          <button
-            type="button"
-            onClick={handleOpenAdd}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brufin-accent-bg)] px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-[var(--brufin-accent-bg-hover)] cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5 shrink-0" />
-            <span>Add credit card</span>
-          </button>
-        }
-      />
+      <header className="flex items-center justify-between gap-3">
+        <div><h2 className="font-bold">Credit cards</h2><p className="text-xs">{formatINR(totalSpentAcrossAll)} spent across cards this cycle</p></div>
+        <button className="bf-btn flex items-center gap-1" onClick={handleOpenAdd}><Plus size={15}/>Add credit card</button>
+      </header>
 
       {/* 2. Empty State if no cards exist */}
       {cardStats.length === 0 ? (
@@ -280,7 +260,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
             <div onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} className="touch-pan-y select-none">
               <CardFace card={activeCard} onEdit={() => handleOpenEdit(activeCard)} onDelete={() => handleDeleteCard(activeCard)} />
             </div>
-            <Statement key={activeCard.id+activeCard.cycleEnd} plans={plans} cardId={activeCard.id} statement={activeCard.cycleEnd} spent={activeCard.spent}/>
+            <PayBill key={activeCard.id+activeCard.cycleEnd} plans={plans} cardId={activeCard.id} statement={activeCard.cycleEnd} spent={activeCard.spent}/>
           </section>
         )
       )}

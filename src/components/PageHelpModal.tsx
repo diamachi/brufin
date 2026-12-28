@@ -186,7 +186,7 @@ export const PageHelpModal: React.FC<Props> = ({ tab, isOpen, onClose }) => {
             <HelpCircle className="w-3.5 h-3.5" />
             <span>What This Page Does</span>
           </h4>
-          <ul className="space-y-1.5 bg-white/70 dark:bg-[var(--brufin-surface-alt)] p-3 rounded-2xl border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] text-xs text-slate-700 dark:text-[#E8DDD2]">
+          <ul className="space-y-1.5 bg-white/70 dark:bg-[var(--brufin-surface-alt)] p-3 rounded-2xl border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] text-xs text-slate-700 dark:text-[var(--brufin-on-dark)]">
             {info.whatItDoes.map((item, idx) => (
               <li key={idx} className="flex items-start space-x-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--brufin-accent-bg)] shrink-0 mt-1.5" />

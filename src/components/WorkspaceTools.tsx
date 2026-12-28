@@ -1,7 +1,7 @@
 import { Range, periodLabel, type Period } from './Range';
 import { useMemo, useState, useContext } from 'react';
-import { ListFilter } from 'lucide-react';
-import { formatINR as money, formatDateLabel, formatMonthYear, getCurrentMonthKey } from '../utils/dateUtils';
+import { ChevronDown, ChevronRight, ListFilter } from 'lucide-react';
+import { formatINR as money, formatDateLabel, formatMonthYearShort, getCurrentMonthKey } from '../utils/dateUtils';
 import type { Transaction } from '../types';
 
 import { totals } from '../utils/entries';
@@ -47,37 +47,66 @@ export function Entries({ rows, edit }: { rows: Transaction[]; edit: (row: Trans
 
 const labels = ['Income', 'Spending', 'Savings'] as const;
 
-export function MonthReview({ rows, month, income, expenses }: { rows: Transaction[]; month: string; income:()=>void;expenses:()=>void }) {
+export function MonthReview({
+  rows, month, income, expenses, history, children,
+}: {
+  rows: Transaction[];
+  month: string;
+  income: () => void;
+  expenses: () => void;
+  history?: () => void;
+  children: React.ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
   const previous = shiftMonth(month, -1);
   const [current, prior] = useMemo(
-    () => [month, previous].map((key) => rows.filter((t) => t.date.startsWith(key))),
+    () => [month, previous].map(key => rows.filter(row => row.date.startsWith(key))),
     [rows, month, previous],
   );
-  const a = totals(current),
-    b = totals(prior);
+  const now = totals(current);
+  const before = totals(prior);
+  const canCompare = current.length > 0 && prior.length > 0;
+  const missingMonth = current.length ? previous : month;
+
   return (
-    <section className="bf-panel flex flex-col justify-between">
-      <h3>{formatMonthYear(month)} summary</h3>
+    <div className="border-t border-[var(--brufin-line)] pt-3 text-xs tabular-nums">
       <div className="grid grid-cols-3 gap-2">
-        {labels.map((key) => {
-          const delta = a[key] - b[key];
+        {labels.map(key => {
+          const change = Math.round((now[key] - before[key]) * 100) / 100;
+          const improved = key === 'Spending' ? change < 0 : change > 0;
           return (
-            <div key={key}>
-              {key === 'Savings' ? <span>{key}</span> : <button className="underline underline-offset-4" onClick={key === 'Income'? income:expenses}>{key}</button>}
-              <strong className="block text-sm sm:text-lg my-1">{money(a[key])}</strong>
-              {prior.length > 0 && (
-                <span>{delta === 0 ? 'Unchanged' : (delta > 0 ? '+' : '') + money(delta)}</span>
+            <div key={key} className="min-w-0">
+              {key === 'Savings' ? <span>{key}</span> : (
+                <button className="inline-flex items-center hover:underline" onClick={key === 'Income' ? income : expenses}>
+                  {key}<ChevronRight size={12} aria-hidden/>
+                </button>
+              )}
+              <strong className="block text-sm mt-1">{money(now[key])}</strong>
+              {expanded && canCompare && (
+                <span className={improved ? 'text-[var(--brufin-positive-ink)]' : 'text-[var(--brufin-accent-ink)]'}>
+                  {change === 0 ? 'Same' : (change > 0 ? '+' : '') + money(change)}
+                </span>
               )}
             </div>
           );
         })}
       </div>
-      <p className="mt-2">
-        {prior.length
-          ? 'Change from ' + formatMonthYear(previous)
-          : 'No entries for ' + formatMonthYear(previous) + ' to compare yet.'}
-      </p>
-    </section>
+      <div className="flex items-center justify-between gap-2 mt-1 -mb-2 font-semibold text-[var(--brufin-accent-ink)]">
+        <button className="flex items-center gap-1 min-h-11" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded && canCompare ? 'vs ' + formatMonthYearShort(previous) : 'Compare'}
+          <ChevronDown size={14} aria-hidden className={expanded ? 'rotate-180' : ''}/>
+        </button>
+        {history && <button className="flex items-center gap-1 min-h-11" onClick={history}>
+          Balance history <ChevronRight size={14} aria-hidden/>
+        </button>}
+      </div>
+      {expanded && (
+        <div className="mt-2 border-t border-[var(--brufin-line)] pt-3">
+          {!canCompare && <p className="mb-2">No entries for {formatMonthYearShort(missingMonth)} to compare.</p>}
+          {children}
+        </div>
+      )}
+    </div>
   );
 }
 

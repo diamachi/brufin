@@ -31,8 +31,30 @@
   --color-slate-700: #493D34;
   --color-slate-800: #372E27;
   --color-slate-900: #2A221E;
+  /* Status colors share the same warm surfaces as the rest of the app. */
+  --color-emerald-50: var(--brufin-positive-soft);
+  --color-emerald-100: #DDEDE2;
+  --color-emerald-200: var(--brufin-positive-border);
+  --color-emerald-500: #508568;
   --color-emerald-600: #036B50;
-  --color-rose-600: #BE123C;
+  --color-emerald-700: var(--brufin-positive-ink);
+  --color-emerald-800: #28583F;
+  --color-amber-50: var(--brufin-warm-soft);
+  --color-amber-100: #F7E7CA;
+  --color-amber-200: #E6CDA4;
+  --color-amber-300: #DAB47C;
+  --color-amber-500: #A16A25;
+  --color-amber-700: var(--brufin-warm-ink);
+  --color-amber-800: #714918;
+  --color-amber-900: #61401C;
+  --color-rose-50: #FAEDE7;
+  --color-rose-100: #F7DFD7;
+  --color-rose-200: #EAC7BD;
+  --color-rose-300: #D5A59A;
+  --color-rose-500: #AF4B45;
+  --color-rose-700: #933D39;
+  --color-rose-800: #7E342F;
+  --color-rose-600: #A33E3A;
   --brufin-canvas: #F1E6D9;
   --brufin-surface: #FCF5ED;
   --brufin-surface-alt: #F6EDE3;
@@ -139,6 +161,12 @@
   --color-amber-500: #B38F5C;
   --color-amber-900: #E1C594;
   --color-amber-950: #282016;
+  --color-rose-300: #EBB7AD;
+  --color-rose-800: #76433E;
+  --color-rose-900: #5A3530;
+  --color-rose-950: #34211E;
+  --color-emerald-200: #ABD9C4;
+  --color-emerald-800: #385F50;
   --color-rose-400: #E09B9B;
   --color-rose-500: #D58484;
   --color-rose-600: #E09B9B;
@@ -310,6 +338,8 @@ html.brufin-switching-appearance *::after {
   --brufin-warm-ink: #CCCCCC;
   --brufin-gold: #B0B0B0;
   --brufin-positive-ink: #D0D0D0;
+  --brufin-positive-soft: #303030;
+  --brufin-positive-border: #555555;
   --chart-ring-track: #3F3F3F;
   --chart-color-1: #E1E1E1;
   --chart-color-2: #C6C6C6;
@@ -733,3 +763,5 @@ html[data-private] :is(input[type=number],input[inputmode=decimal],input[inputmo
 .bf-choice summary b {margin-left:auto; text-align:right; overflow-wrap:anywhere}
 .bf-choice summary:after {content:""; width:7px;height:7px; flex:none; border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg); margin:0 6px 3px 0}
 .bf-choice[open] summary:after {transform:rotate(225deg)}
+
+.bill-paid {background:var(--brufin-positive-soft); color:var(--brufin-positive-ink); border-color:var(--brufin-positive-border)}

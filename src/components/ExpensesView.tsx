@@ -234,7 +234,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
 
       {/* 2. RECURRING BILLS CARD: Shows unposted bills at the start of month, disappears when added */}
       {pendingRecurringBills.length > 0 ? (
-        <div className="p-4 rounded-3xl bg-gradient-to-br from-[#FFF8F3] via-white to-[#FDF2E9] dark:from-[var(--brufin-surface-alt)] dark:via-[#202328] dark:to-[var(--brufin-surface-alt)] border-2 border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-md space-y-3.5 animate-fadeIn">
+        <div className="p-4 rounded-3xl bg-[var(--brufin-surface)] border border-[var(--brufin-line)] shadow-sm space-y-3.5 animate-fadeIn">
           {/* Card Header: Single row, clean title with count, zero clutter */}
           <div className="flex items-center justify-between gap-2.5">
             <div className="flex items-center space-x-2.5 min-w-0 flex-1">
@@ -274,7 +274,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
                 className="flex items-center justify-between gap-2 py-3"
               >
                 <div className="min-w-0 flex flex-1 items-start gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface)] flex items-center justify-center text-slate-700 dark:text-slate-300 shrink-0 border border-[var(--brufin-line)]/60 dark:border-[var(--brufin-line)]">
+                  <div className="w-8 h-8 rounded-xl bg-[var(--brufin-surface-alt)] flex items-center justify-center text-[var(--brufin-accent-ink)] shrink-0 border border-[var(--brufin-line)]">
                     <CategoryIcon name={getCategoryMeta(r.category).icon} className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">

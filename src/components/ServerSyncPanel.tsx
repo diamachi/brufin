@@ -319,7 +319,7 @@ export const ServerSyncPanel: React.FC<Props> = ({ status, onConnect, onDisconne
         <p className="mt-1 pl-5 text-xs leading-relaxed text-amber-900 dark:text-amber-200">HTTP does not encrypt your access token or finance data. Enable only on a trusted home network or VPN; use HTTPS on public networks.</p>
       </div>}
 
-      {status.configured && <div className="space-y-2 rounded-xl border border-[var(--brufin-line)] bg-[#FAF9F7] p-3 dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface-alt)]">
+      {status.configured && <div className="space-y-2 rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] p-3">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-bold text-slate-800 dark:text-slate-100">Connected devices</p>
           <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">{devices.filter((device) => device.online).length} online</span>
@@ -352,7 +352,7 @@ export const ServerSyncPanel: React.FC<Props> = ({ status, onConnect, onDisconne
             <button type="button" disabled={busy} onClick={() => void scanPairingQr()} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brufin-accent-bg)] px-3 py-3 text-xs font-bold text-white hover:bg-[var(--brufin-accent-bg-hover)] disabled:opacity-50"><ScanLine className="h-4 w-4" />{busy ? 'Connecting…' : 'Scan server QR'}</button>
             <button type="button" onClick={() => setManualSetupOpen((open) => !open)} className="w-full py-1 text-xs font-semibold text-slate-500 underline decoration-dotted underline-offset-2 dark:text-slate-400">{manualSetupOpen ? 'Hide manual setup' : 'Set up manually instead'}</button>
           </>}
-          {!Capacitor.isNativePlatform() && bootstrapAvailable && <div className="space-y-2 rounded-xl border border-[var(--brufin-accent-border)]/25 bg-[#FFF8F3] p-3 dark:bg-[#2A2523]">
+          {!Capacitor.isNativePlatform() && bootstrapAvailable && <div className="space-y-2 rounded-xl border border-[var(--brufin-accent-border)]/25 bg-[var(--brufin-warm-soft)] p-3">
             <div>
               <p className="text-xs font-bold text-slate-800 dark:text-[var(--brufin-on-dark)]">First time on this server?</p>
               <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">Set it up here, then open Settings to show a QR code for BruFin on your phone. No token lookup needed.</p>

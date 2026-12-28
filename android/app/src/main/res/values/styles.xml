@@ -10,8 +10,8 @@
         <item name="android:colorPrimaryDark">@color/colorPrimaryDark</item>
         <item name="android:colorAccent">@color/colorAccent</item>
         <item name="android:colorControlActivated">@color/colorAccent</item>
-        <item name="android:colorControlHighlight">#33EF6448</item>
-        <item name="android:textColorHighlight">#40EF6448</item>
+        <item name="android:colorControlHighlight">@color/controlHighlight</item>
+        <item name="android:textColorHighlight">@color/textHighlight</item>
     </style>
 
     <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
@@ -25,19 +25,19 @@
         <item name="android:colorPrimaryDark">@color/colorPrimaryDark</item>
         <item name="android:colorAccent">@color/colorAccent</item>
         <item name="android:colorControlActivated">@color/colorAccent</item>
-        <item name="android:colorControlHighlight">#33EF6448</item>
-        <item name="android:textColorHighlight">#40EF6448</item>
+        <item name="android:colorControlHighlight">@color/controlHighlight</item>
+        <item name="android:textColorHighlight">@color/textHighlight</item>
         <item name="android:datePickerDialogTheme">@style/AppTheme.Dialog</item>
         <item name="android:timePickerDialogTheme">@style/AppTheme.Dialog</item>
     </style>
 
-    <style name="AppTheme.Dialog" parent="Theme.AppCompat.Light.Dialog">
+    <style name="AppTheme.Dialog" parent="Theme.AppCompat.DayNight.Dialog">
         <item name="colorAccent">@color/colorAccent</item>
         <item name="android:colorAccent">@color/colorAccent</item>
         <item name="colorPrimary">@color/colorAccent</item>
         <item name="android:colorPrimary">@color/colorAccent</item>
         <item name="android:colorControlActivated">@color/colorAccent</item>
-        <item name="android:textColorHighlight">#40EF6448</item>
+        <item name="android:textColorHighlight">@color/textHighlight</item>
     </style>
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">

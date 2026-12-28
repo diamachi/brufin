@@ -74,7 +74,8 @@ export function useTheme() {
     }
     try { preferences.setItem('brufin_theme', theme); } catch { /* Keep the theme active for this session. */ }
     // Keep the browser/status-bar chrome in sync with the active theme (iOS PWA).
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', 'var(--brufin-canvas)');
+    const canvas = getComputedStyle(root).getPropertyValue('--brufin-canvas').trim();
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas);
   }, [theme]);
 
   useEffect(() => {

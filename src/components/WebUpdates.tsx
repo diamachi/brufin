@@ -45,6 +45,11 @@ export function UpdateSettings({ update }: { update: WebUpdate }) {
 }
 
 const highlights: Record<string, string[]> = {
+  '0.9.5': [
+    'Tap a slice in the expense chart to see transactions. Scroll the top three categories to see more.',
+    'Compare monthly totals in Bank & cash. Mark a card bill paid to reset its displayed balance and keep your spending history.',
+    'Updated light and dark colors and simplified the transaction form.',
+  ],
   '0.9.4': [
     'Open Plan in the header for your payment calendar, savings goals and monthly net worth snapshots.',
     'Search across dates, copy entries and undo changes. Tap a spending category to see its transactions.',

@@ -164,14 +164,14 @@ export const AddRecurringModal: React.FC<Props> = ({
   return createPortal(
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 p-4 flex items-center justify-center animate-fadeIn">
       <div 
-        className="w-full max-w-md bg-white dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-3xl shadow-2xl p-5 space-y-4 max-h-[88vh] overflow-y-auto my-auto"
+        className="w-full max-w-md bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-3xl shadow-2xl p-5 space-y-4 max-h-[88vh] overflow-y-auto my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] pb-3">
           <div>
             <h3 className="text-sm font-bold text-[var(--brufin-accent-deep)] dark:text-[var(--brufin-accent-ink)] flex items-center gap-1.5">
-              <CalendarClock className="w-4 h-4 text-[#8C2735] dark:text-[var(--brufin-accent-ink)]" />
+              <CalendarClock className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
               <span>{initialData ? 'Edit Recurring Bill' : 'Add Monthly Recurring Bill'}</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">

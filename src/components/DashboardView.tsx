@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   ArrowRight,
   Wallet,
-  ChevronRight,
   Banknote,
   Landmark,
   Edit2,
@@ -82,7 +81,7 @@ const DashboardViewComponent: React.FC<Props> = ({
 
   return (
     <div className="dashboard-container space-y-4 animate-fadeIn">
-      <div className="dashboard-summary-grid grid grid-cols-1 gap-4">
+      <div className="dashboard-summary-grid grid grid-cols-1 items-start gap-4">
       {/* 2. Budget Health Card with Direct Link to Expenses Page */}
       <div data-tour="budget-card" className={`p-4 sm:p-5 rounded-3xl border transition-all shadow-sm dark:shadow-xl ${
         isBudgetOvershot
@@ -153,7 +152,29 @@ const DashboardViewComponent: React.FC<Props> = ({
         </div>
 
       </div>
-      <MonthReview month={activeMonthKey} rows={transactions} income={onNavigateToIncome} expenses={onNavigateToTransactions}/>
+      <section className="bf-panel flex flex-col justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="!mb-1"><Landmark/> Bank &amp; cash</h3>
+            <strong className="text-xl">{unifiedBal.hasEnd || unifiedBal.hasStart ? formatINR(currentLiquidDisplay) : 'Not recorded'}</strong>
+            {unifiedBal.hasStart && !unifiedBal.hasEnd && <span className="ml-2 text-xs">Opening balance</span>}
+          </div>
+          {onOpenUpdateBalance && <button className="bf-btn inline-flex items-center gap-2" onClick={()=>onOpenUpdateBalance(activeMonthKey)}><Edit2 size={14}/><span>Update<span className="hidden min-[380px]:inline"> balance</span></span></button>}
+        </div>
+        <MonthReview month={activeMonthKey} rows={transactions} income={onNavigateToIncome}
+          expenses={onNavigateToTransactions} history={onNavigateToBalances}>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <div>Opening<strong className="block mt-1">{unifiedBal.hasStart ? formatINR(unifiedBal.startBalance) : 'Not recorded'}</strong></div>
+            <ArrowRight size={16} aria-hidden className="text-[var(--brufin-accent-ink)]"/>
+            <div className="text-right">Closing<strong className="block mt-1">{unifiedBal.hasEnd ? formatINR(unifiedBal.endBalance) : 'Not recorded'}</strong></div>
+          </div>
+          {unifiedDiff !== null && <div className="mt-3 flex justify-between gap-2">
+            <span>Net change</span>
+            <strong>{unifiedDiff > 0 ? '+' : ''}{formatINR(unifiedDiff)}</strong>
+          </div>}
+          {unifiedBal.notes && <p className="mt-2 italic">{unifiedBal.notes}</p>}
+        </MonthReview>
+      </section>
       </div>
 
       <ExpenseDistributionCard onEditTransaction={onEditTransaction}
@@ -163,105 +184,8 @@ const DashboardViewComponent: React.FC<Props> = ({
         onNavigateToExpenses={onNavigateToTransactions}
       />
 
-      <div className="dashboard-detail-grid grid grid-cols-1 items-start gap-4">
-      {/* 6. Unified Bank & Cash Balances Card */}
-      <div className="p-5 rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm space-y-3.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-2xl bg-[var(--brufin-accent-bg)] flex items-center justify-center text-white shadow-sm shrink-0">
-              <Landmark className="w-4 h-4 stroke-[2.5]" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-1.5">
-                <h3 className="text-xs font-black text-slate-800 dark:text-white tracking-tight">
-                  Bank & Cash Balance
-                </h3>
-                {unifiedBal.exists && unifiedDiff !== null && unifiedDiff !== 0 && (
-                  <span className={`text-xs px-1.5 py-0.2 rounded font-extrabold ${
-                    unifiedDiff >= 0
-                      ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
-                      : 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300'
-                  }`}>
-                    {unifiedDiff >= 0 ? `+${formatINR(unifiedDiff)}` : `-${formatINR(Math.abs(unifiedDiff))}`}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {formatMonthYear(activeMonthKey)}
-              </p>
-            </div>
-          </div>
-
-          <div className="text-right">
-            <span className="text-sm font-black text-[var(--brufin-accent-ink)] block">
-              {formatINR(currentLiquidDisplay)}
-            </span>
-            <span className="text-xs text-slate-400">Total Liquid</span>
-          </div>
-        </div>
-
-        {/* 2-Column Start & End Balance Display */}
-        <div className="grid grid-cols-2 gap-4 border-t border-[var(--brufin-line)] pt-3 dark:border-[var(--brufin-line)]">
-          <div className="pr-3">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
-              Starting (1st of month)
-            </span>
-            <span className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5 block">
-              {unifiedBal.hasStart ? formatINR(unifiedBal.startBalance) : 'Not recorded'}
-            </span>
-          </div>
-
-          <div className="border-l border-[var(--brufin-line)] pl-4 dark:border-[var(--brufin-line)]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
-                Ending / Current
-              </span>
-              {unifiedDiff !== null && unifiedDiff !== 0 && (
-                <span className={`text-xs font-bold ${unifiedDiff >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
-                  {unifiedDiff >= 0 ? `+${formatINR(unifiedDiff)}` : `-${formatINR(Math.abs(unifiedDiff))}`}
-                </span>
-              )}
-            </div>
-            <span className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5 block">
-              {unifiedBal.hasEnd ? formatINR(unifiedBal.endBalance) : 'Not recorded'}
-            </span>
-          </div>
-        </div>
-
-        {unifiedBal.notes && (
-          <p className="text-xs text-slate-400 italic px-1">
-            "{unifiedBal.notes}"
-          </p>
-        )}
-
-        {/* Action Button & History Link */}
-        <div className="flex items-center justify-between pt-1">
-          {onNavigateToBalances ? (
-            <button
-              onClick={onNavigateToBalances}
-              className="inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            >
-              <span>Balance History</span>
-              <ChevronRight className="w-3 h-3" />
-            </button>
-          ) : (
-            <span />
-          )}
-
-          {onOpenUpdateBalance && (
-            <button
-              onClick={() => onOpenUpdateBalance(activeMonthKey)}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[var(--brufin-accent-bg)] px-3 py-2 text-xs font-black text-white shadow-sm transition-all hover:bg-[var(--brufin-accent-bg-hover)] active:scale-95 cursor-pointer"
-            >
-              <Edit2 className="w-3 h-3 stroke-[2.5]" />
-              <span>Update Balance</span>
-            </button>
-          )}
-        </div>
-      </div>
-
       {/* 7. Quick Portfolio Teasers (Cards & Loans) */}
-      <div className="dashboard-portfolio-grid grid grid-cols-1 gap-3">
+      <div className="dashboard-portfolio-grid grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* Credit Card Quick Teaser */}
         <div
           onClick={onNavigateToCards}
@@ -303,7 +227,6 @@ const DashboardViewComponent: React.FC<Props> = ({
             </div>
           </div>
         )}
-      </div>
       </div>
     </div>
   );
