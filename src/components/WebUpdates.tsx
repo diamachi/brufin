@@ -45,6 +45,12 @@ export function UpdateSettings({ update }: { update: WebUpdate }) {
 }
 
 const highlights: Record<string, string[]> = {
+  '0.9.4': [
+    'Open Plan in the header for your payment calendar, savings goals and monthly net worth snapshots.',
+    'Search across dates, copy entries and undo changes. Tap a spending category to see its transactions.',
+    'Track card payments and simulate lump sums or extra monthly loan payments without changing your actual balance.',
+    'Self-hosting? Update your server before syncing new planning records. Save a JSON backup first.',
+  ],
   '0.9.3': [
     'Expense and income histories open in batches of 100. Search and totals still cover all matching entries.',
     'Android system backups are disabled. Use Save backup before uninstalling or switching phones.',

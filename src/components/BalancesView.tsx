@@ -1,3 +1,4 @@
+import { Privacy } from './Privacy';
 /**
  * Selects monthly account balances and edits opening/closing amounts for the chosen month.
  */
@@ -21,6 +22,7 @@ const BalancesViewComponent: React.FC<Props> = ({
   selectedMonth,
   onUpdateBalances,
 }) => {
+  React.useContext(Privacy);
   // Active month key (if selectedMonth is All, pick latest recorded month or current month)
   const activeMonth = useMemo(() => {
     if (selectedMonth !== 'All') return selectedMonth;

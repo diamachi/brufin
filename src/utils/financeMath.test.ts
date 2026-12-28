@@ -54,3 +54,11 @@ describe('month-end loan payments', () => {
     expect(loanPayoff(1000, .01, 10)).toBeNull();
   });
 });
+
+it('applies a one-time principal reduction before interest and keeps the EMI independent', () => {
+  expect(loanPayoff(1000, .01, 600, 500)?.interest).toBeCloseTo(5);
+  expect(loanPayoff(1000, .01, 600, 500)?.months).toBe(1);
+  expect(loanPayoff(1000, 0, 300, 400)).toEqual({ months: 2, interest: 0 });
+  expect(loanPayoff(1000, .01, 600, 1000)).toEqual({ months: 0, interest: 0 });
+  expect(loanPayoff(1000, .01, 600, -1)).toBeNull();
+});

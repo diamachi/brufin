@@ -61,7 +61,9 @@ export function BackupPanel({ backups, onRestore }: { backups: Backups; onRestor
     <section className={panel}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-32 flex-1">
-          <h3 className="text-sm font-bold">Backups</h3>
+          <h3 className="text-sm font-bold flex items-center gap-2"><ShieldCheck size={16}/> Backup health</h3>
+          <p className={note}>{history ? history.enabled ? (history.days.length + Number(history.beforeImport)) + ' local recovery copies' : 'Local recovery off' : 'Checking recovery history…'}</p>
+          {schedule.changed > schedule.confirmed && <p className={note}>Changes since last file backup</p>}
           <p className={note}>{schedule.confirmed ? 'Last confirmed ' + dateLabel(schedule.confirmed) : 'No file confirmed yet'}</p>
         </div>
         <SaveButton backups={backups} />

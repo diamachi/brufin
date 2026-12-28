@@ -9,13 +9,24 @@ interface Props {
 }
 
 export function CardPicker({ cards, selected, onSelect }: Props) {
+  return <OptionPicker label="Credit cards" selected={selected} onSelect={onSelect} wide
+    options={cards.map(c => ({id:c.id, name:c.shortName, detail:c.last4}))}/>;
+}
+
+export function OptionPicker({label, options, selected, onSelect, wide = false}: {
+  label:string;
+  options:{id:string;name:string;detail?:string}[];
+  selected:number;
+  onSelect:(index:number)=>void;
+  wide?:boolean;
+}) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const search = useRef({ text: '', time: 0 });
   const [cursor, setCursor] = useState<number | null>(null);
   const open = cursor !== null;
-  const current = cards[selected];
+  const current = options[selected];
 
   useEffect(() => {
     if (!open) return;
@@ -42,7 +53,7 @@ export function CardPicker({ cards, selected, onSelect }: Props) {
         ref={trigger}
         type="button"
         role="combobox"
-        aria-label={`Choose a credit card, ${current.shortName} ending in ${current.last4}`}
+        aria-label={label + ', ' + current.name + (current.detail ? ' ending in ' + current.detail : '')}
         aria-expanded={open}
         aria-controls={id}
         aria-activedescendant={open ? `${id}-${cursor}` : undefined}
@@ -54,10 +65,10 @@ export function CardPicker({ cards, selected, onSelect }: Props) {
         onKeyDown={event => {
           const index = cursor ?? selected;
           switch (event.key) {
-            case 'ArrowDown': setCursor(open ? (index + 1) % cards.length : selected); break;
-            case 'ArrowUp': setCursor(open ? (index + cards.length - 1) % cards.length : selected); break;
+            case 'ArrowDown': setCursor(open ? (index + 1) % options.length : selected); break;
+            case 'ArrowUp': setCursor(open ? (index + options.length - 1) % options.length : selected); break;
             case 'Home': setCursor(0); break;
-            case 'End': setCursor(cards.length - 1); break;
+            case 'End': setCursor(options.length - 1); break;
             case 'Enter':
             case ' ': if (open) choose(index); else setCursor(selected); break;
             case 'Escape': setCursor(null); break;
@@ -66,7 +77,7 @@ export function CardPicker({ cards, selected, onSelect }: Props) {
               const now = Date.now();
               const text = (now - search.current.time < 600 ? search.current.text : '') + event.key.toLowerCase();
               search.current = { text, time: now };
-              const match = cards.findIndex(card => card.shortName.toLowerCase().startsWith(text) || card.last4.startsWith(text));
+              const match = options.findIndex(item => item.name.toLowerCase().startsWith(text) || item.detail?.startsWith(text));
               if (match >= 0) setCursor(match);
             }
           }
@@ -74,20 +85,20 @@ export function CardPicker({ cards, selected, onSelect }: Props) {
         }}
         className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-surface)] px-3 py-2 text-left text-xs min-[400px]:text-sm font-semibold transition-colors hover:border-[var(--brufin-accent-border)] aria-expanded:border-[var(--brufin-accent-border)] aria-expanded:focus-visible:outline-none sm:px-4"
       >
-        <span className="min-w-0 break-words leading-tight">{current.shortName}</span>
-        <span className="shrink-0 text-xs tabular-nums text-slate-600 dark:text-[var(--brufin-muted-on-dark)]">· {current.last4}</span>
+        <span className="min-w-0 break-words leading-tight">{current.name}</span>
+        {current.detail && <span className="shrink-0 text-xs tabular-nums text-slate-600 dark:text-[var(--brufin-muted-on-dark)]">· {current.detail}</span>}
         <ChevronDown aria-hidden="true" size={17} className={`ml-auto shrink-0 text-[var(--brufin-accent-ink)] transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      <div id={id} role="listbox" aria-label="Credit cards" hidden={!open}
-        className="absolute -inset-x-[3.25rem] sm:inset-x-0 top-full z-20 mt-2 max-h-[min(40vh,18rem)] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--brufin-line)] bg-[var(--brufin-surface)] p-1.5 shadow-xl dark:shadow-black/40">
-        {open && cards.map((card, index) => (
-          <div key={card.id} id={`${id}-${index}`} role="option" aria-selected={selected === index}
+      <div id={id} role="listbox" aria-label={label} hidden={!open}
+        className={`absolute ${wide ? '-inset-x-[3.25rem] sm:inset-x-0' : 'inset-x-0'} top-full z-20 mt-2 max-h-[min(40vh,18rem)] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--brufin-line)] bg-[var(--brufin-surface)] p-1.5 shadow-xl dark:shadow-black/40`}>
+        {open && options.map((item, index) => (
+          <div key={item.id} id={`${id}-${index}`} role="option" aria-selected={selected === index}
             onMouseDown={event => event.preventDefault()} onClick={() => choose(index)}
             className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold sm:px-3 ${
               selected === index ? 'brufin-selected' : 'hover:bg-[var(--brufin-surface-alt)]'
             } ${cursor === index && cursor !== selected ? 'bg-[var(--brufin-surface-alt)] ring-1 ring-inset ring-[var(--brufin-accent-ink)]' : ''}`}>
-            <span className="min-w-0 break-words">{card.shortName}</span>
-            <span className="shrink-0 text-xs tabular-nums">· {card.last4}</span>
+            <span className="min-w-0 break-words">{item.name}</span>
+            {item.detail && <span className="shrink-0 text-xs tabular-nums">· {item.detail}</span>}
             {selected === index && <Check aria-hidden="true" size={16} className="ml-auto shrink-0" />}
           </div>
         ))}

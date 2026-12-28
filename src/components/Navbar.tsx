@@ -2,10 +2,14 @@
  * Top navigation: selects the month, opens settings, changes theme, and toggles diagnostics through parent actions.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Settings, Calendar, ChevronDown, HelpCircle, Check } from 'lucide-react';
+import { Settings, Calendar, ChevronDown, HelpCircle, Check, Eye, EyeOff, Search, CalendarRange } from 'lucide-react';
 import { formatMonthYear, formatMonthYearShort } from '../utils/dateUtils';
 
 interface Props {
+  tool: string;
+  open: (tool:'plan'|'search'|'')=>void;
+  hide: boolean;
+  toggle: ()=>void;
   selectedMonth: string;
   availableMonths: string[];
   onSelectMonth: (month: string) => void;
@@ -38,7 +42,7 @@ export const BruFinLogo: React.FC<{ className?: string }> = ({ className = 'w-9 
 );
 
 const NavbarComponent: React.FC<Props> = ({
-  selectedMonth,
+  tool, open, hide, toggle, selectedMonth,
   availableMonths,
   onSelectMonth,
   onOpenSettings,
@@ -120,7 +124,7 @@ const NavbarComponent: React.FC<Props> = ({
 
             <div className="min-w-0">
               <div className="flex items-center space-x-1.5">
-                <span className="hidden min-[360px]:inline text-base sm:text-lg font-black leading-none tracking-tight text-slate-900 dark:text-[var(--brufin-on-dark)] shrink-0">
+                <span className="hidden sm:inline text-base sm:text-lg font-black leading-none tracking-tight text-slate-900 dark:text-[var(--brufin-on-dark)] shrink-0">
                   BruFin
                 </span>
                 <button
@@ -196,7 +200,7 @@ const NavbarComponent: React.FC<Props> = ({
                     : (currentIndex + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
                 options[nextIndex].focus();
               }}
-              className={`absolute right-0 top-full z-50 w-56 max-w-[calc(100vw-1.5rem)] overflow-hidden pt-2 transition-[max-height,opacity,transform] duration-200 ease-out motion-reduce:transition-none ${
+              className={`absolute left-0 sm:left-auto sm:right-0 top-full z-50 w-56 max-w-[calc(100vw-1.5rem)] overflow-hidden pt-2 transition-[max-height,opacity,transform] duration-200 ease-out motion-reduce:transition-none ${
                 isMonthMenuOpen
                   ? 'max-h-[min(70vh,24rem)] translate-y-0 opacity-100'
                   : 'pointer-events-none max-h-0 -translate-y-1 opacity-0'
@@ -259,7 +263,13 @@ const NavbarComponent: React.FC<Props> = ({
         </div>
 
         {/* Right Controls: Page Guide & Settings */}
-        <div className="flex items-center justify-self-end gap-0.5 sm:gap-1.5 shrink-0">
+        <div className="bf-actions flex items-center justify-self-end shrink-0">
+          <button type="button" aria-expanded={tool==='search'} aria-label="Search all transactions" title="Search and date range"
+            onClick={()=>open(tool==='search'?'':'search')}><Search size={18}/><span className="hidden xl:inline">Search</span></button>
+          <button type="button" aria-expanded={tool==='plan'} aria-label="Plan" title="Calendar, goals and net worth"
+            onClick={()=>open(tool==='plan'?'':'plan')}><CalendarRange size={18}/><span className="hidden xl:inline">Plan</span></button>
+          <button type="button" aria-label={hide?'Show amounts':'Hide amounts'} title={hide?'Show amounts':'Hide amounts'}
+            aria-pressed={hide} onClick={toggle}>{hide?<EyeOff size={18}/>:<Eye size={18}/>}</button>
           {/* Page Help / Guide Button */}
           {onOpenHelp && (
             <button

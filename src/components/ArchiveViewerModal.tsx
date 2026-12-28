@@ -14,9 +14,7 @@ interface Props {
   onRestore: (transactions: Transaction[]) => Promise<void>;
 }
 
-function signature(transaction: Transaction): string {
-  return [transaction.date, transaction.type, transaction.amount, transaction.description.trim().toLowerCase(), transaction.paymentMode.trim().toLowerCase(), transaction.category.trim().toLowerCase()].join('|');
-}
+import { signature } from '../utils/entries';
 
 export const ArchiveViewerModal: React.FC<Props> = ({ transactions, existingTransactions, onClose, onRestore }) => {
   const [isRestoring, setIsRestoring] = useState(false);

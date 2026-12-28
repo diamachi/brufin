@@ -71,7 +71,7 @@ export function useBackups(active: boolean) {
       void refresh();
     }
     const data = getLocalDatabaseData();
-    if (!readSchedule().changed && [data.transactions, data.creditCards, data.monthlyBalances, data.loans,
+    if (!readSchedule().changed && [data.transactions, data.creditCards, data.monthlyBalances, data.loans, data.plans,
       data.recurringPayments, data.investments, data.bankAccounts].some(rows => rows.length)) change({ changed: Date.now() });
     void refresh();
     const timer = window.setInterval(tick, 60_000);

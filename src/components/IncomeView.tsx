@@ -1,3 +1,6 @@
+import { Range, inPeriod, periodLabel } from './Range';
+import { EmptyArt } from './EmptyArt';
+import { Privacy } from './Privacy';
 /**
  * Displays and filters monthly income records and routes create/edit/delete actions back to application state.
  */
@@ -10,7 +13,6 @@ import {
   Edit2,
   X,
   Plus,
-  Coins,
   ArrowLeft,
   TrendingUp,
 } from 'lucide-react';
@@ -43,6 +45,7 @@ const IncomeRow = React.memo(function IncomeRow({
   onEditTransaction,
   onDeleteTransaction,
 }: IncomeRowProps) {
+  React.useContext(Privacy);
   const meta = getCategoryMeta(t.category, true);
   return (
     <div className="group flex items-start justify-between gap-3 p-3.5 transition-colors hover:bg-slate-50 dark:hover:bg-[var(--brufin-hover-dark)]/40 sm:items-center">
@@ -115,6 +118,8 @@ const IncomeViewComponent: React.FC<Props> = ({
   paymentMethods = [],
   incomeCategories,
 }) => {
+  const period = React.useContext(Range);
+  React.useContext(Privacy);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [paymentModeFilter, setPaymentModeFilter] = useState('All');
@@ -133,7 +138,7 @@ const IncomeViewComponent: React.FC<Props> = ({
     const query = searchQuery.trim().toLowerCase();
     return incomeTransactions.filter((t) => {
       // Month filter
-      if (selectedMonth !== 'All' && (!t.date || !t.date.startsWith(selectedMonth))) {
+      if (!inPeriod(t.date,period,selectedMonth)) {
         return false;
       }
 
@@ -161,7 +166,7 @@ const IncomeViewComponent: React.FC<Props> = ({
 
       return true;
     });
-  }, [incomeTransactions, selectedMonth, categoryFilter, paymentModeFilter, searchQuery]);
+  }, [incomeTransactions, selectedMonth, period, categoryFilter, paymentModeFilter, searchQuery]);
 
   // Total Income
   const totalIncome = filtered.reduce((sum, t) => sum + t.amount, 0);
@@ -180,7 +185,7 @@ const IncomeViewComponent: React.FC<Props> = ({
             <span>Back to Dashboard</span>
           </button>
           <span className="rounded-full border border-[var(--brufin-positive-border)] bg-[var(--brufin-positive-soft)] px-2.5 py-1 text-xs font-bold text-[var(--brufin-positive-ink)] dark:border-[var(--brufin-accent-border)]/30 dark:bg-[var(--brufin-accent-active)]/15 dark:text-[var(--brufin-positive-ink)]">
-            {selectedMonth === 'All' ? 'All Time' : formatMonthYear(selectedMonth)}
+            {period ? periodLabel(period) : selectedMonth === 'All' ? 'All Time' : formatMonthYear(selectedMonth)}
           </span>
         </div>
         <ScreenSummaryHeader
@@ -296,7 +301,7 @@ const IncomeViewComponent: React.FC<Props> = ({
       {/* 3. Income Transaction List Grouped by Date */}
       {filtered.length === 0 ? (
         <div className="p-8 text-center rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3">
-          <Coins className="w-10 h-10 text-slate-400 mx-auto" />
+          <EmptyArt kind="income"/>
           <p className="text-slate-500 dark:text-slate-400 text-xs">No income entries match your search filters.</p>
           <button
             onClick={onOpenQuickAdd}
@@ -307,7 +312,7 @@ const IncomeViewComponent: React.FC<Props> = ({
         </div>
       ) : (
         <div className="space-y-4">
-          <HistoryList rows={filtered} key={JSON.stringify([selectedMonth, categoryFilter, paymentModeFilter, searchQuery])}>
+          <HistoryList rows={filtered} key={JSON.stringify([selectedMonth, period, categoryFilter, paymentModeFilter, searchQuery])}>
             {({ date: dateStr, items, total: dayIncome, count }) => (
               <div
                 key={dateStr}

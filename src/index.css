@@ -678,3 +678,58 @@ input[type="range"]::-moz-range-thumb {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 }
+
+.bf-btn {
+  font-size:.75rem; line-height:1.35; font-weight:650; min-height:44px; min-width:42px;
+  background:var(--brufin-surface); border:1px solid var(--brufin-line);
+  border-radius:.85rem; padding:.5rem .7rem; cursor:pointer;
+}
+.bf-btn:hover,.bf-btn[aria-expanded=true],.bf-btn[aria-pressed=true] {
+  background:var(--brufin-accent-soft); color:var(--brufin-accent-ink); border-color:var(--brufin-accent-border);
+}
+.bf-btn.bf-main {background:var(--brufin-accent-bg); color:white}
+.bf-btn:disabled {opacity:.6}
+.bf-panel {
+  padding:1rem; border:1px solid var(--brufin-line); border-radius:1.35rem; min-width:0;
+  font-size:.8125rem; line-height:1.55; overflow-wrap:anywhere; background:var(--brufin-surface);
+}
+.bf-panel h3 {display:flex; gap:.55rem; align-items:center; font-weight:750; font-size:.95rem; margin-bottom:.8rem}
+.bf-panel h3 svg {color:var(--brufin-accent-ink); width:19px}
+.bf-form {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; margin-top:.8rem}
+.bf-panel label,.bf-label {font-size:.75rem; font-weight:650;min-width:0}
+.bf-panel input,.bf-panel select {
+  display:block; min-width:0; width:100%; margin-top:.3rem; padding:0 .6rem; height:44px;
+  font-size:1rem; background:var(--brufin-surface-alt); border:1px solid var(--brufin-line);border-radius:.75rem;
+}
+html[data-private] :is(input[type=number],input[inputmode=decimal],input[inputmode=numeric]) {
+  -webkit-text-security:disc; color:transparent!important; text-shadow:0 0 10px var(--brufin-accent-ink);
+}
+
+@container (min-width: 48rem) {
+  .dashboard-summary-grid {grid-template-columns: repeat(2,minmax(0,1fr))}
+}
+.bf-actions button {
+  box-shadow:none; background:transparent; border:none; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center; gap:.45rem;
+  border-radius:.8rem; font-size:.8125rem; font-weight:600;
+  width:auto; min-width:42px; height:44px; padding:0 .55rem;
+}
+.bf-actions button:is(:hover,[aria-expanded=true],[aria-pressed=true]) {
+  color:var(--brufin-accent-ink); background:var(--brufin-accent-soft);
+}
+@media(max-width: 959px),(min-width:1024px) and (max-width:1199px) {
+  .app-header-grid {grid-template-columns:auto minmax(0,1fr) auto}
+}
+@media(max-width: 639px) {
+  .bf-actions button {min-width:clamp(30px,10vw,44px); padding:0}
+  .app-header-grid [data-tour=month-filter] {padding:0 .25rem; gap:.25rem; width:clamp(90px,28vw,116px)}
+  .app-header-grid [data-tour=month-filter] svg:first-child {display:none}
+}
+.bf-choice {border-bottom:1px solid var(--brufin-line); font-size:.8125rem}
+.bf-choice[open] {padding-bottom:.75rem}
+.bf-choice summary {display:flex; align-items:center; min-height:44px; cursor:pointer; gap:.65rem}
+.bf-choice summary::-webkit-details-marker {display:none}
+.bf-choice summary span {flex:none}
+.bf-choice summary b {margin-left:auto; text-align:right; overflow-wrap:anywhere}
+.bf-choice summary:after {content:""; width:7px;height:7px; flex:none; border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg); margin:0 6px 3px 0}
+.bf-choice[open] summary:after {transform:rotate(225deg)}

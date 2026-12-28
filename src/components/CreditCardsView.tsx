@@ -1,3 +1,5 @@
+import { EmptyArt } from './EmptyArt';
+import { Privacy } from './Privacy';
 /**
  * Displays card billing-cycle spending and available limits; manages card selection and add/edit forms through parent callbacks.
  */
@@ -16,12 +18,14 @@ import { Transaction, CreditCard } from '../types';
 import { formatINR, formatDateLabel, formatMonthYear, getCurrentMonthKey } from '../utils/dateUtils';
 import { getCategoryMeta, getThemedCategoryColor } from '../utils/categories';
 import { CategoryIcon } from './CategoryIcon';
-import { cardForPayment } from '../utils/financeMath';
+import { cardForPayment, statementBalance } from '../utils/financeMath';
 import { CardPicker } from './CardPicker';
 import { CardFace, cardTones } from './CardFace';
 import { ScreenToolbar } from './ScreenHeaders';
 
+import { Statement } from './Planning';
 interface Props {
+  plans: import('../types').Plan[];
   creditCards: CreditCard[];
   transactions: Transaction[];
   selectedMonth: string;
@@ -30,12 +34,13 @@ interface Props {
 }
 
 const CreditCardsViewComponent: React.FC<Props> = ({
-  creditCards,
+  plans, creditCards,
   transactions,
   selectedMonth,
   onEditTransaction,
   onUpdateCreditCards,
 }) => {
+  React.useContext(Privacy);
   const [currentIndex, setCurrentIndex] = useState(0);
 
   // Modal State
@@ -77,20 +82,19 @@ const CreditCardsViewComponent: React.FC<Props> = ({
       });
 
       const spent = cardExpenses.reduce((sum, t) => sum + t.amount, 0);
-      const remaining = Math.max(0, card.limit - spent);
-      const utilization = card.limit > 0 ? (spent / card.limit) * 100 : 0;
+      const payment = plans.find(p => p.kind === 'bill' && p.statement === cycleEnd && p.cardId === card.id);
+      const paid = payment?.kind === 'bill' ? payment.paid : 0;
 
       return {
         ...card,
         spent,
-        remaining,
-        utilization,
+        ...statementBalance(spent, paid, card.limit),
         expenses: cardExpenses,
         cycleStart,
         cycleEnd,
       };
     });
-  }, [creditCards, transactions, selectedMonth]);
+  }, [creditCards, transactions, selectedMonth, plans]);
 
   // Keep index in valid bounds
   const safeIndex = cardStats.length > 0 ? Math.min(currentIndex, cardStats.length - 1) : 0;
@@ -152,6 +156,10 @@ const CreditCardsViewComponent: React.FC<Props> = ({
 
   const handleDeleteCard = async (card: CreditCard) => {
     const confirmMsg = `Remove ${card.shortName}? This will also remove it from the payment options in expenses.`;
+    if (plans.some(p => p.kind === 'bill' && p.cardId === card.id)) {
+      alert('Remove the saved payments for this card in Plan before deleting the card.');
+      return;
+    }
     if (confirm(confirmMsg)) {
       const updated = creditCards.filter((c) => c.id !== card.id);
       if (!(await onUpdateCreditCards(updated))) return;
@@ -176,6 +184,8 @@ const CreditCardsViewComponent: React.FC<Props> = ({
     }
 
     if (editingCard) {
+      if (stmtDayNum !== editingCard.statementDay && plans.some(p => p.kind === 'bill' && p.cardId === editingCard.id)
+          && !confirm('Changing the statement day changes cycle dates. Previously recorded payments stay under their original dates in Plan. Continue?')) return;
       const updated = creditCards.map((c) =>
         c.id === editingCard.id
           ? {
@@ -245,7 +255,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
       {/* 2. Empty State if no cards exist */}
       {cardStats.length === 0 ? (
         <div className="p-8 text-center rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm space-y-3">
-          <CardIcon className="w-12 h-12 text-slate-400 dark:text-[var(--brufin-accent-ink)]/60 mx-auto" />
+          <EmptyArt kind="card"/>
           <h3 className="text-sm font-bold text-slate-800 dark:text-[var(--brufin-on-dark)]">No Credit Cards Added</h3>
           <p className="text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)] max-w-xs mx-auto">
             Add a card to track its credit limit and statement cycle. After saving, it will appear in the payment options for new expenses.
@@ -270,6 +280,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
             <div onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} className="touch-pan-y select-none">
               <CardFace card={activeCard} onEdit={() => handleOpenEdit(activeCard)} onDelete={() => handleDeleteCard(activeCard)} />
             </div>
+            <Statement key={activeCard.id+activeCard.cycleEnd} plans={plans} cardId={activeCard.id} statement={activeCard.cycleEnd} spent={activeCard.spent}/>
           </section>
         )
       )}

@@ -41,6 +41,7 @@ function cachedFormat(cacheKey: string, compute: () => string): string {
 
 /** Format a signed currency amount with Indian digit grouping and the requested decimal precision. */
 export function formatINR(amount: number, showDecimals: boolean = false): string {
+  if (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-private')) return '₹••••';
   const isNegative = amount < 0;
   const abs = Math.abs(amount);
 

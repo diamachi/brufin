@@ -16,6 +16,7 @@ interface Props {
     cycleStart: string;
     cycleEnd: string;
     spent: number;
+    outstanding: number;
     remaining: number;
     utilization: number;
     expenses: unknown[];
@@ -62,7 +63,7 @@ export function CardFace({ card, onEdit, onDelete }: Props) {
       </div>
       <div className="space-y-2">
         <div className="flex flex-wrap justify-between gap-1 font-semibold">
-          <span>{card.spent > card.limit ? `${formatINR(card.spent - card.limit)} over limit` : `${formatINR(card.remaining)} available`}</span>
+          <span>{card.outstanding > card.limit ? `${formatINR(card.outstanding - card.limit)} over limit` : `${formatINR(card.remaining)} available this cycle`}</span>
           <span>{card.utilization.toFixed(1)}% used</span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-[var(--brufin-line)]">

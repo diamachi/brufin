@@ -43,6 +43,7 @@ export interface LocalDatabaseData {
   recurringPayments: RecurringPayment[];
   monthlyTarget: number;
   investments: InvestmentItem[];
+  plans: import('../types').Plan[];
   loans: LoanItem[];
   bankAccounts: BankAccount[];
   monthlyBalances: MonthlyAccountBalance[];
@@ -61,6 +62,7 @@ const EMPTY_DATA: LocalDatabaseData = {
   recurringPayments: [],
   monthlyTarget: DEFAULT_MONTHLY_TARGET,
   investments: [],
+  plans: [],
   loans: [],
   bankAccounts: [],
   monthlyBalances: [],
@@ -368,6 +370,7 @@ export async function initializeLocalDatabase(): Promise<void> {
       recurringPayments: readLegacyValue(LEGACY_KEYS.recurringPayments, []),
       monthlyTarget: readLegacyValue(LEGACY_KEYS.monthlyTarget, DEFAULT_MONTHLY_TARGET),
       investments: readLegacyValue(LEGACY_KEYS.investments, []),
+      plans: [],
       loans: readLegacyValue(LEGACY_KEYS.loans, []),
       bankAccounts: readLegacyValue(LEGACY_KEYS.bankAccounts, []),
       monthlyBalances: readLegacyValue(LEGACY_KEYS.monthlyBalances, []),

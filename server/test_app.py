@@ -31,6 +31,21 @@ class SnapshotTest(unittest.TestCase):
             handler.do_POST()
             return reply.call_args.args[1:]
 
+    def test_older_client_preserves_planning_records(self):
+        goal = dict(kind='goal', id='goal:1', name='Emergency', target=5000, saved=50)
+        self.data['plans'] = [goal]
+        self.assertEqual(self.post()[0], 200)
+        del self.data['plans']
+        self.data['monthlyTarget'] = 600
+        status, state = self.post(1, 'older')
+        self.assertEqual(status, 200)
+        self.assertTrue(state['supportsPlans'])
+        self.assertEqual(state['data']['plans'], [goal])
+        self.data['plans'] = [dict(goal, saved=-1)]
+        self.assertEqual(self.post(2, 'invalid')[0], 400)
+        self.data['plans'] = []
+        self.assertEqual(self.post(2, 'remove')[1]['data']['plans'], [])
+
     def test_private_state_and_disabled_setup(self):
         handler = object.__new__(app.BruFinHandler)
         handler.headers = {}

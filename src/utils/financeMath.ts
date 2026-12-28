@@ -7,7 +7,10 @@ export function instalment(total: number, months: number, index: number): number
 }
 
 // Monthly interest accrues before each payment. Only the outstanding balance is paid at maturity.
-export function loanPayoff(principal: number, monthlyRate: number, payment: number) {
+export function loanPayoff(principal: number, monthlyRate: number, payment: number, prepaid = 0) {
+  if (!Number.isFinite(prepaid) || prepaid < 0 || prepaid > principal) return null;
+  if (prepaid > 0 && prepaid === principal) return { months: 0, interest: 0 };
+  principal -= prepaid;
   if (monthlyRate < 0 || principal <= 0 || payment <= principal * monthlyRate) return null;
   if (monthlyRate === 0) return { months: Math.ceil(principal / payment), interest: 0 };
   const periods = -Math.log1p(-principal * monthlyRate / payment) / Math.log1p(monthlyRate);
@@ -24,4 +27,13 @@ export function cardForPayment(cards: CreditCard[], paymentMode: string) {
     ?? cards.find(card => card.name.toLowerCase() === paymentMode.trim().toLowerCase() ||
       card.previousNames?.some(name => name.toLowerCase() === mode) ||
       (card.shortName === 'Federal Scapia' && mode === 'scapia'));
+}
+
+export function statementBalance(spent: number, paid: number, limit: number) {
+  const outstanding = Math.max(0, Math.round((spent - paid) * 100) / 100);
+  return {
+    outstanding,
+    remaining: Math.max(0, limit - outstanding),
+    utilization: limit > 0 ? outstanding / limit * 100 : 0,
+  };
 }

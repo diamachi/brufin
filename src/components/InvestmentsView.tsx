@@ -1,3 +1,4 @@
+import { Privacy } from './Privacy';
 /**
  * Groups portfolio holdings, growth estimates and loan planning.
  */
@@ -52,6 +53,7 @@ const InvestmentsViewComponent: React.FC<Props> = ({
   onUpdateLoans = async () => false,
   initialSubTab = 'investments',
 }) => {
+  React.useContext(Privacy);
   const [activeSubTab, setActiveSubTab] = useState<InvestSubTab>(initialSubTab);
 
   // Modal state for adding/editing investments

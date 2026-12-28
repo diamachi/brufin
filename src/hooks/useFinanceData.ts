@@ -2,6 +2,7 @@
  * Owns the finance data and its persistence: loads slices from storage, keeps them in sync with
  * the storage layer, and exposes CRUD actions that write through to IndexedDB/localStorage.
  */
+import { getLocalDatabaseData } from '../utils/localDatabase';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Transaction,
@@ -40,6 +41,7 @@ import {
 export type ToastFn = (message: string, action?: { label: string; onAction: () => void }) => void;
 
 export function useFinanceData(showToast: ToastFn) {
+  const [plans, setPlans] = useState(() => getLocalDatabaseData().plans);
   const [transactions, setTransactions] = useState<Transaction[]>(() => loadTransactions());
   const [creditCards, setCreditCards] = useState<CreditCard[]>(() => loadCreditCards());
   const [recurringPayments, setRecurringPayments] = useState<RecurringPayment[]>(() => loadRecurringPayments());
@@ -64,6 +66,7 @@ export function useFinanceData(showToast: ToastFn) {
 
   // Reload every slice from storage after a write or an external data change (e.g. a sync).
   const refreshFromDatabase = useCallback(() => {
+    setPlans(getLocalDatabaseData().plans);
     setTransactions(loadTransactions());
     setCreditCards(loadCreditCards());
     setRecurringPayments(loadRecurringPayments());
@@ -104,7 +107,7 @@ export function useFinanceData(showToast: ToastFn) {
   const handleUpdateTarget = useCallback(async (target: number) => {
     if (!(await persistWrite(saveMonthlyTarget(target)))) return false;
     setMonthlyTarget(target);
-    showToast(`Monthly budget target set to ₹ ${target.toLocaleString('en-IN')}`);
+    showToast('Monthly budget updated');
     return true;
   }, [persistWrite, showToast]);
 
@@ -179,7 +182,7 @@ export function useFinanceData(showToast: ToastFn) {
   }, [monthlyBalances, persistWrite, showToast]);
 
   return {
-    transactions, setTransactions,
+    plans, transactions, setTransactions,
     creditCards, setCreditCards,
     recurringPayments, setRecurringPayments,
     monthlyTarget, setMonthlyTarget,

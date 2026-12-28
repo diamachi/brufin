@@ -48,6 +48,7 @@ interface SyncBase {
 }
 
 interface ServerState {
+  supportsPlans?: boolean;
   revision: number;
   data: LocalDatabaseData | null;
   updatedAt?: string;
@@ -64,7 +65,7 @@ export interface ServerSyncStatus {
 }
 
 const arraySections: (keyof LocalDatabaseData)[] = [
-  'transactions', 'creditCards', 'recurringPayments', 'investments', 'loans', 'bankAccounts',
+  'transactions', 'creditCards', 'recurringPayments', 'investments', 'loans', 'plans', 'bankAccounts',
   'monthlyBalances', 'paymentMethods', 'expenseCategories', 'incomeCategories',
 ];
 const listeners = new Set<(status: ServerSyncStatus) => void>();
@@ -159,8 +160,8 @@ function itemKey(section: keyof LocalDatabaseData, item: unknown): string {
 /** SQLite returns rows by ID, whereas the UI keeps entry order. Ordering alone is not an edit. */
 export function sameSnapshot(a: LocalDatabaseData, b: LocalDatabaseData): boolean {
   return a.monthlyTarget === b.monthlyTarget && arraySections.every(section => {
-    const left = a[section] as unknown[];
-    const right = b[section] as unknown[];
+    const left = (a[section] ?? []) as unknown[];
+    const right = (b[section] ?? []) as unknown[];
     if (left.length !== right.length) return false;
     const rows = new Map(right.map(item => [itemKey(section, item), item]));
     return left.every(item => equal(item, rows.get(itemKey(section, item))));
@@ -172,9 +173,9 @@ export function mergeSnapshots(base: LocalDatabaseData, local: LocalDatabaseData
   const merged = cloneData(remote);
   const conflicts: SyncConflict[] = [];
   for (const section of arraySections) {
-    const baseItems = base[section] as unknown[];
-    const localItems = local[section] as unknown[];
-    const remoteItems = remote[section] as unknown[];
+    const baseItems = (base[section] ?? []) as unknown[];
+    const localItems = (local[section] ?? []) as unknown[];
+    const remoteItems = (remote[section] ?? []) as unknown[];
     const baseMap = new Map(baseItems.map((item) => [itemKey(section, item), item]));
     const localMap = new Map(localItems.map((item) => [itemKey(section, item), item]));
     const remoteMap = new Map(remoteItems.map((item) => [itemKey(section, item), item]));
@@ -252,6 +253,10 @@ async function request<T>(path: string, init: RequestInit = {}, config = parseCo
 /** Get remote. Returns the value derived from the inputs and state below. */
 async function getRemote(config?: ServerSyncConfig | null): Promise<ServerState> {
   const result = await request<ServerState>('/api/state', {}, config);
+  if (!result.supportsPlans && getLocalDatabaseData().plans.length) {
+    throw new Error('Update your BruFin server to sync goals, net worth and card payments. Your records are still on this device.');
+  }
+  if (!result.supportsPlans && result.data && result.data.plans === undefined) result.data.plans = [];
   if (!Number.isSafeInteger(result.revision) || result.revision < 0 ||
       (result.data !== null && (!result.data || !arraySections.every(key => Array.isArray(result.data?.[key])) ||
         !Number.isFinite(result.data.monthlyTarget) || result.data.monthlyTarget <= 0))) {

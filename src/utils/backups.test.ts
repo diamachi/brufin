@@ -82,3 +82,21 @@ it('uses the iOS file share gesture and treats a cancelled share as unsaved', as
   expect(share).toHaveBeenCalledWith({ files: [file] });
   expect(await saveBackupFile(file)).toBe('requested');
 });
+
+it('restores planning records, preserves them on partial legacy imports and rejects corrupt updates', async () => {
+  const db = await import('./localDatabase');
+  await db.initializeLocalDatabase();
+  const plans: import('../types').Plan[] = [
+    {kind:'goal',id:'goal:1',name:'Holiday',target:500,saved:100},
+    {kind:'worth',id:'worth:2026-12',month:'2026-12',cash:0,assets:400,debt:700},
+    {kind:'bill',id:'bill:c:2026-12-14',cardId:'c',statement:'2026-12-14',due:'2027-01-02',paid:200}
+  ];
+  await db.saveLocalDatabaseSections({plans});
+  const file = backupFile(db.getLocalDatabaseData());
+  await db.saveLocalDatabaseSections({plans:[]});
+  await db.saveLocalDatabaseSections(validateData(JSON.parse(await file.text())));
+  await db.saveLocalDatabaseSections(validateData({monthlyTarget:2000}));
+  expect(db.getLocalDatabaseData().plans).toEqual(plans);
+  expect(()=>validateData({plans:[{...plans[2],paid:-1}]})).toThrow();
+  expect(()=>validateData({plans:[{...plans[2],due:'2025-12-01'}]})).toThrow();
+});

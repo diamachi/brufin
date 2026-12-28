@@ -1,17 +1,16 @@
+import { OptionPicker } from './CardPicker';
+import { Range, inPeriod, periodLabel, periodDays } from './Range';
+import { Privacy } from './Privacy';
 /**
  * Aggregates expense categories into the primary horizontal bar breakdown, including amounts and relative shares.
  */
+import { Entries } from './WorkspaceTools';
 import React, { useState, useMemo } from 'react';
 import {
   BarChart3,
-  Calendar,
   ChevronLeft,
   ChevronRight,
   ArrowRight,
-  Zap,
-  Tag,
-  CreditCard,
-  CalendarDays,
   Sparkles,
 } from 'lucide-react';
 import { Transaction } from '../types';
@@ -66,6 +65,9 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
   subtitle,
   className = '',
 }) => {
+  const period = React.useContext(Range);
+  React.useContext(Privacy);
+  const [expanded, expand] = useState('');
   const [filterMode, setFilterMode] = useState<DistributionFilterMode>('monthly');
   const [chartMode, setChartMode] = useState<DistributionChartMode>('category');
   const [specificDate, setSpecificDate] = useState<string>(() => {
@@ -80,6 +82,7 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
   // Calculate elapsed days in the period for Day-wise burn velocity
   const { daysElapsed } = useMemo(() => {
     const today = new Date();
+    if (period) return { daysElapsed: periodDays(period) };
     if (selectedMonth === 'All') {
       const dates = transactions.filter((t) => t.type === 'Expense' && t.date).map((t) => t.date).sort();
       if (dates.length === 0) return { daysElapsed: 1 };
@@ -93,7 +96,7 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
     const isCurrent = today.getFullYear() === y && today.getMonth() + 1 === m;
     const elapsed = isCurrent ? Math.min(today.getDate(), totalDays) : totalDays;
     return { daysElapsed: Math.max(1, elapsed) };
-  }, [selectedMonth, transactions]);
+  }, [selectedMonth, period, transactions]);
 
   // Filtered expense transactions according to the active filter mode
   const activeExpenses = useMemo(() => {
@@ -105,13 +108,13 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
       }
 
       // For 'monthly' and 'day_wise', filter by selectedMonth
-      if (selectedMonth !== 'All' && (!t.date || !t.date.startsWith(selectedMonth))) {
+      if (!inPeriod(t.date,period,selectedMonth)) {
         return false;
       }
 
       return true;
     });
-  }, [transactions, selectedMonth, filterMode, specificDate]);
+  }, [transactions, selectedMonth, period, filterMode, specificDate]);
 
   const totalExpenseAmount = useMemo(() => {
     return activeExpenses.reduce((sum, t) => sum + t.amount, 0);
@@ -119,7 +122,7 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
 
   // Category breakdown
   const categoryBreakdown = useMemo(() => {
-    const map: Record<string, { amount: number; count: number }> = {};
+    const map: Record<string, { amount: number; count: number }> = Object.create(null);
     activeExpenses.forEach((t) => {
       if (!map[t.category]) map[t.category] = { amount: 0, count: 0 };
       map[t.category].amount += t.amount;
@@ -139,7 +142,7 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
 
   // Payment Method breakdown
   const methodBreakdown = useMemo(() => {
-    const map: Record<string, { amount: number; count: number }> = {};
+    const map: Record<string, { amount: number; count: number }> = Object.create(null);
     activeExpenses.forEach((t) => {
       const mode = t.paymentMode || 'Other';
       if (!map[mode]) map[mode] = { amount: 0, count: 0 };
@@ -190,7 +193,7 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
               </h3>
               {filterMode === 'monthly' && (
                 <span className="text-xs sm:text-xs font-bold px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300">
-                  {selectedMonth === 'All' ? 'All Time' : formatMonthYear(selectedMonth)}
+                  {period ? periodLabel(period) : selectedMonth === 'All' ? 'All Time' : formatMonthYear(selectedMonth)}
                 </span>
               )}
               {filterMode === 'day_wise' && (
@@ -207,7 +210,7 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
             <p className="hidden sm:block text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
               {subtitle ||
                 (filterMode === 'monthly'
-                  ? 'Monthly totals & distribution'
+                  ? (period ? 'Selected date range' : 'Monthly totals & distribution')
                   : filterMode === 'day_wise'
                   ? 'Average daily velocity across categories'
                   : `Expenses on ${formatDateLabel(specificDate)}`)}
@@ -220,84 +223,20 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
             onClick={onNavigateToExpenses}
             className="hidden min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 text-xs font-bold text-[var(--brufin-accent-deep)] transition-transform hover:underline active:scale-95 dark:text-[var(--brufin-accent-ink)] sm:flex"
           >
-            <span>Expenses Tab</span>
+            <span>View expenses</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         )}
       </div>
 
-      {/* Primary Filter Tabs: Monthly vs Day-wise vs Specific Date */}
-      <div className="grid gap-2 border-y border-[var(--brufin-line)]/40 dark:border-[var(--brufin-line)] py-2.5 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:py-2.5">
-        {/* Time Filters */}
-        <div className="grid auto-cols-fr grid-flow-col items-stretch gap-1 rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] p-1 text-xs font-bold sm:flex sm:items-center">
-          <button
-            type="button"
-            onClick={() => setFilterMode('monthly')}
-            className={`brufin-segment flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-lg border px-1.5 py-1 sm:px-2.5 ${
-              filterMode === 'monthly'
-                ? 'brufin-selected'
-                 : 'border-transparent text-slate-600 hover:border-[var(--brufin-line)] hover:bg-[var(--brufin-surface)] hover:text-slate-900 dark:text-[var(--brufin-muted-on-dark)] dark:hover:bg-[var(--brufin-hover-dark)] dark:hover:text-white'
-            }`}
-          >
-            <Calendar className="hidden sm:block w-3 h-3" />
-            <span>Monthly</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setFilterMode('day_wise')}
-            className={`brufin-segment flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-lg border px-1.5 py-1 sm:px-2.5 ${
-              filterMode === 'day_wise'
-                ? 'brufin-selected'
-                 : 'border-transparent text-slate-600 hover:border-[var(--brufin-line)] hover:bg-[var(--brufin-surface)] hover:text-slate-900 dark:text-[var(--brufin-muted-on-dark)] dark:hover:bg-[var(--brufin-hover-dark)] dark:hover:text-white'
-            }`}
-          >
-            <Zap className="hidden sm:block w-3 h-3" />
-            <span>Day-wise</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setFilterMode('specific_date')}
-            className={`brufin-segment flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-lg border px-1.5 py-1 sm:px-2.5 ${
-              filterMode === 'specific_date'
-                ? 'brufin-selected'
-                 : 'border-transparent text-slate-600 hover:border-[var(--brufin-line)] hover:bg-[var(--brufin-surface)] hover:text-slate-900 dark:text-[var(--brufin-muted-on-dark)] dark:hover:bg-[var(--brufin-hover-dark)] dark:hover:text-white'
-            }`}
-          >
-            <CalendarDays className="hidden sm:block w-3 h-3" />
-            <span className="sm:hidden">Date</span>
-            <span className="hidden sm:inline">Specific Date</span>
-          </button>
-        </div>
-
-        {/* View Toggle: By Category vs By Method */}
-        <div className="grid auto-cols-fr grid-flow-col items-stretch gap-1 rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] p-1 text-xs font-bold sm:flex sm:items-center">
-          <button
-            type="button"
-            onClick={() => setChartMode('category')}
-            className={`brufin-segment flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-lg border px-1.5 py-1 sm:px-2.5 ${
-              chartMode === 'category'
-                ? 'brufin-selected'
-                 : 'border-transparent text-slate-600 hover:border-[var(--brufin-line)] hover:bg-[var(--brufin-surface)] hover:text-slate-900 dark:text-[var(--brufin-muted-on-dark)] dark:hover:bg-[var(--brufin-hover-dark)] dark:hover:text-white'
-            }`}
-          >
-            <Tag className="hidden sm:block w-3 h-3" />
-            <span>Category</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setChartMode('method')}
-            className={`brufin-segment flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-lg border px-1.5 py-1 sm:px-2.5 ${
-              chartMode === 'method'
-                ? 'brufin-selected'
-                 : 'border-transparent text-slate-600 hover:border-[var(--brufin-line)] hover:bg-[var(--brufin-surface)] hover:text-slate-900 dark:text-[var(--brufin-muted-on-dark)] dark:hover:bg-[var(--brufin-hover-dark)] dark:hover:text-white'
-            }`}
-          >
-            <CreditCard className="hidden sm:block w-3 h-3" />
-            <span>Method</span>
-          </button>
-        </div>
+      <div className="flex gap-2 max-w-md">
+        <OptionPicker label="Time period"
+          options={[{id:'monthly',name:period?'Range':selectedMonth==='All'?'All time':'Monthly'},
+            {id:'day_wise',name:'Daily avg.'},{id:'specific_date',name:'Date'}]}
+          selected={['monthly','day_wise','specific_date'].indexOf(filterMode)}
+          onSelect={index=>setFilterMode((['monthly','day_wise','specific_date'] as const)[index])}/>
+        <OptionPicker label="Group by" options={[{id:'category',name:'Category'},{id:'method',name:'Method'}]}
+          selected={chartMode==='category'?0:1} onSelect={index=>setChartMode(index===0?'category':'method')}/>
       </div>
 
       {/* Specific Date Picker Toolbar (visible when 'specific_date' is active) */}
@@ -385,12 +324,15 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
           <div className="divide-y-0">
               {(chartMode === 'category' ? categoryBreakdown : methodBreakdown).map((item: any) => {
                 const color = item.color;
+                const key = JSON.stringify([chartMode,filterMode,specificDate,item.name]);
                 return (
                   <div
                     key={item.name}
                     className="space-y-1.5 border-b border-[var(--brufin-line)]/70 py-2.5 last:border-b-0 dark:border-[var(--brufin-line)]/70 sm:space-y-2"
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs">
+                    <button type="button" aria-expanded={expanded===key}
+                      onClick={()=>expand(expanded===key?'':key)}
+                      className="flex w-full text-left items-center justify-between gap-2 text-xs cursor-pointer">
                       <div className="flex min-w-0 items-center space-x-2 sm:space-x-2.5">
                         {item.meta ? (
                           <div
@@ -407,7 +349,7 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
                         )}
                         <div className="min-w-0 break-words">
                           <span className="font-bold text-slate-800 dark:text-[var(--brufin-on-dark)] break-words block">
-                            {item.name}
+                            {item.name} <span aria-hidden="true">{expanded===key?'−':'+'}</span>
                           </span>
                           <span className="hidden sm:block text-xs text-slate-400 dark:text-[var(--brufin-muted-on-dark)]">
                             {item.count} {item.count === 1 ? 'transaction' : 'transactions'}
@@ -430,11 +372,12 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
                           </div>
                         )}
                       </div>
-                    </div>
+                    </button>
 
                     {/* Ranked share bar */}
                     <div
-                      className="w-full h-2 bg-slate-200/80 dark:bg-[#30353D] rounded-full overflow-hidden"
+                      onClick={()=>expand(expanded===key?'':key)}
+                      className="cursor-pointer w-full h-2 bg-slate-200/80 dark:bg-[#30353D] rounded-full overflow-hidden"
                       role="progressbar"
                       aria-label={`${item.name} share of expenses`}
                       aria-valuenow={Math.round(item.percent)}
@@ -449,6 +392,8 @@ const ExpenseDistributionCardComponent: React.FC<Props> = ({
                         }}
                       />
                     </div>
+                    {expanded===key && <Entries rows={activeExpenses.filter(t=>
+                      (chartMode==='category'?t.category:t.paymentMode)===item.name)} edit={t=>onEditTransaction?.(t)}/>}
                   </div>
                 );
               })}

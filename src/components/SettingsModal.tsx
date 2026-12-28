@@ -33,6 +33,7 @@ import { exportTransactionsCSV, APP_SCALE_PRESETS } from '../utils/storage';
 import { DEFAULT_BASE_PAYMENT_MODES, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../utils/categories';
 import type { TransactionCategoryType } from '../utils/categories';
 import { CategoryIcon } from './CategoryIcon';
+import { DataGuide } from './Privacy';
 import { browserDemoOnly } from '../utils/installMode';
 import { ServerSyncPanel } from './ServerSyncPanel';
 import type { ServerSyncStatus } from '../utils/serverSync';
@@ -443,6 +444,7 @@ export const SettingsModal: React.FC<Props> = ({
               </div>
 
               <UpdateSettings update={update} />
+              <DataGuide connected={serverSyncStatus.configured}/>
               {!browserDemoOnly && !isDemoMode && <BackupPanel backups={backups} />}
 
               {/* Customization shortcuts */}

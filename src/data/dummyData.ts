@@ -100,6 +100,7 @@ export function generateSampleData() {
   const sampleRecurring: RecurringPayment[] = [
     {
       id: 'demo_rec_spotify',
+      dueDay: 5,
       name: 'Spotify Family',
       category: 'Subscriptions',
       amount: 179,
@@ -109,6 +110,7 @@ export function generateSampleData() {
     },
     {
       id: 'demo_rec_netflix',
+      dueDay: 11,
       name: 'Netflix 4K Premium',
       category: 'Subscriptions',
       amount: 649,
@@ -118,6 +120,7 @@ export function generateSampleData() {
     },
     {
       id: 'demo_rec_fiber',
+      dueDay: 18,
       name: 'Airtel Fiber Broadband',
       category: 'Utilities - Electricity / Gas / Internet',
       amount: 899,
@@ -127,6 +130,7 @@ export function generateSampleData() {
     },
     {
       id: 'demo_rec_gym',
+      dueDay: 27,
       name: 'Fitness Club Gym',
       category: 'Medical',
       amount: 1500,
@@ -420,6 +424,7 @@ export function generateSampleData() {
     recurringPayments: sampleRecurring,
     monthlyTarget: DEFAULT_MONTHLY_TARGET,
     investments: sampleInvestments,
+    plans: [],
     loans: sampleLoans,
     bankAccounts: sampleBankAccounts,
     monthlyBalances: sampleMonthlyBalances,

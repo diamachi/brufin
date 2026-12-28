@@ -2,7 +2,7 @@ import type { LocalDatabaseData, LocalDatabaseUpdates } from './localDatabase';
 import { isDate } from './archiveImport';
 
 const collections = [
-  'transactions', 'creditCards', 'recurringPayments', 'investments', 'loans',
+  'transactions', 'creditCards', 'recurringPayments', 'investments', 'loans', 'plans',
   'bankAccounts', 'monthlyBalances', 'paymentMethods', 'expenseCategories', 'incomeCategories',
 ] as const;
 
@@ -20,7 +20,7 @@ export function validateData(data: Record<string, unknown>, complete = false): L
   }
   for (const key of collections) {
     const rows = data[key];
-    if (!complete && rows === undefined) continue;
+    if ((!complete || key === 'plans') && rows === undefined) continue;
     if (!Array.isArray(rows)) throw new Error(`Invalid ${key}`);
     const ids = new Set<string>();
     const categories = key === 'expenseCategories' || key === 'incomeCategories';
@@ -55,6 +55,17 @@ export function validateData(data: Record<string, unknown>, complete = false): L
               !number(row.investedAmount) || row.investedAmount < 0 ||
               (row.currentValue != null && (!number(row.currentValue) || row.currentValue < 0)) ||
               (row.interestRate != null && !number(row.interestRate)) || (row.maturityDate && !isDate(row.maturityDate))) throw invalid();
+          break;
+        case 'plans':
+          if (row.kind === 'goal') {
+            if (!text(row.name) || !positive(row.target) || !number(row.saved) || row.saved < 0) throw invalid();
+          } else if (row.kind === 'worth') {
+            if (!month(row.month) || row.id !== 'worth:' + row.month || !number(row.cash) ||
+                !number(row.assets) || row.assets < 0 || !number(row.debt) || row.debt < 0) throw invalid();
+          } else if (row.kind === 'bill') {
+            if (!text(row.cardId) || !isDate(row.statement) || !isDate(row.due) || row.due < row.statement ||
+                row.id !== 'bill:' + row.cardId + ':' + row.statement || !number(row.paid) || row.paid < 0) throw invalid();
+          } else throw invalid();
           break;
         case 'loans':
           if (!text(row.name) || !number(row.currentPrincipal) || row.currentPrincipal < 0 ||

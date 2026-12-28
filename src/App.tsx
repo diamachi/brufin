@@ -1,6 +1,10 @@
 /**
  * Application coordinator: owns finance state, navigation, imports, and persistence callbacks. Screens receive data and actions through props; storage and sync stay in the utility layer.
  */
+import { Range, type Period } from './components/Range';
+import { WorkspaceTools } from './components/WorkspaceTools';
+import { Privacy } from './components/Privacy';
+import { signature } from './utils/entries';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { getLocalDatabaseData, saveLocalDatabaseSections } from './utils/localDatabase';
 import { validateData } from './utils/validateData';
@@ -97,7 +101,7 @@ export const App: React.FC = () => {
     // A missing preference must never send an existing ledger through fresh setup.
     const data = getLocalDatabaseData();
     return [data.transactions, data.investments, data.loans, data.creditCards, data.recurringPayments,
-      data.bankAccounts, data.monthlyBalances].some(items => items.length > 0);
+      data.bankAccounts, data.monthlyBalances, data.plans].some(items => items.length > 0);
   });
   const update = useWebUpdate(hasOnboarded);
   const [isDemoMode, setIsDemoMode] = useState<boolean>(() => (browserDemoOnly ? true : isDemoModeActive()));
@@ -118,7 +122,7 @@ export const App: React.FC = () => {
   }, []);
 
   const {
-    transactions, setTransactions,
+    plans, transactions, setTransactions,
     creditCards, setCreditCards,
     recurringPayments, setRecurringPayments,
     monthlyTarget, setMonthlyTarget,
@@ -142,13 +146,30 @@ export const App: React.FC = () => {
     handleSaveUnifiedBalance,
   } = useFinanceData(showToast);
 
-  const [activeTab, setActiveTab] = useState<ViewTab>('dashboard');
+  const [period, setPeriod] = useState<Period | null>(null);
+  const [hidden, mask] = useState(false);
+  function toggleAmounts() {
+    document.documentElement.toggleAttribute('data-private', !hidden);
+    mask(!hidden);
+    dismiss();
+  }
+  const [tool, openTool] = useState<'search'|'plan'|''>('');
+  const [activeTab, selectTab] = useState<ViewTab>('dashboard');
+  const setActiveTab = useCallback((tab:ViewTab) => {
+    openTool('');
+    selectTab(tab);
+  }, []);
+  const switchTool = (next:typeof tool) => {
+    openTool(next);
+    window.scrollTo(0,0);
+  };
   const [investSubTab, setInvestSubTab] = useState<InvestSubTab>('investments');
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsAnchor, setSettingsAnchor] = useState<string | undefined>(undefined);
   const [archivePreview, setArchivePreview] = useState<Transaction[] | null>(null);
+  const [billMonth, setBillMonth] = useState(getCurrentMonthKey());
   const [isAddRecurringOpen, setIsAddRecurringOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isPhoneFrame, setIsPhoneFrame] = useState(false);
@@ -321,7 +342,13 @@ export const App: React.FC = () => {
     setIsQuickAddOpen(true);
   }, []);
 
-  const handleOpenAddRecurring = useCallback(() => setIsAddRecurringOpen(true), []);
+  const openCalendarBill = useCallback((month: string) => {
+    setBillMonth(month);
+    setIsAddRecurringOpen(true);
+  }, []);
+  const handleOpenAddRecurring = useCallback(() => openCalendarBill(
+    selectedMonth === 'All' ? getCurrentMonthKey() : selectedMonth
+  ), [openCalendarBill, selectedMonth]);
   const handleOpenSettings = useCallback(() => setIsSettingsOpen(true), []);
   const handleOpenHelp = useCallback(() => setIsHelpOpen(true), []);
   const handleOpenPhonePreview = useCallback(() => setIsPhoneFrame(true), []);
@@ -347,15 +374,29 @@ export const App: React.FC = () => {
   }, [paymentMethods, handleUpdatePaymentMethods]);
 
   // Handlers
-  const handleSaveTransaction = async (transactionData: Omit<Transaction, 'id'>) => {
-    if (editingTransaction) {
+  const handleSaveTransaction = async (transactionData: Omit<Transaction, 'id'>, copy = false) => {
+    if (transactions !== loadTransactions()) {
+      showToast('Records changed. Reopen the form before saving.');
+      return false;
+    }
+    if (editingTransaction && !copy) {
+      if (!transactions.includes(editingTransaction)) {
+        showToast('This entry changed. Reopen it before editing.');
+        return false;
+      }
       const updated = transactions.map((t) =>
         t.id === editingTransaction.id ? { ...transactionData, id: editingTransaction.id } : t
       );
       if (!(await persistWrite(saveTransactions(updated)))) return false;
       setTransactions(updated);
       setEditingTransaction(null);
-      showToast('Transaction updated');
+      const saved = updated.find(t => t.id === editingTransaction.id)!;
+      showToast('Transaction updated', { label: 'Undo', onAction: async () => {
+        const current = loadTransactions();
+        if (!current.includes(saved)) return showToast('The entry changed again. Undo stopped.');
+        const restored = current.map(row => row === saved ? editingTransaction : row);
+        if (await persistWrite(saveTransactions(restored))) showToast('Original entry restored');
+      }});
     } else {
       const newTransaction: Transaction = {
         ...transactionData,
@@ -364,7 +405,11 @@ export const App: React.FC = () => {
       const updated = [newTransaction, ...transactions];
       if (!(await persistWrite(saveTransactions(updated)))) return false;
       setTransactions(updated);
-      showToast('Transaction recorded locally');
+      showToast('Transaction recorded locally', { label: 'Undo', onAction: async () => {
+        const current = loadTransactions();
+        if (!current.includes(newTransaction)) return showToast('The entry changed. Undo stopped.');
+        if (await persistWrite(saveTransactions(current.filter(t => t !== newTransaction)))) showToast('Entry removed');
+      }});
     }
     return true;
   };
@@ -450,6 +495,11 @@ export const App: React.FC = () => {
       const backup = data as Record<string, unknown>;
       if (backup.version !== 2) throw new Error('Unsupported backup version');
       const updates = validateData(backup);
+      if (updates.transactions) {
+        const keys = new Set(updates.transactions.map(signature));
+        const repeats = updates.transactions.length - keys.size;
+        if (repeats && !confirm('This backup contains ' + repeats + ' possible repeated entries. Restore them exactly as saved?')) return;
+      }
       const date = typeof backup.exportedAt === 'string' && Number.isFinite(Date.parse(backup.exportedAt)) ? new Date(backup.exportedAt).toLocaleString() : 'unknown date';
       const destination = serverSyncStatus.configured ? 'this device and your connected server' : 'this device';
       if (!confirm(`Replace the included data on ${destination} with the backup from ${date}${updates.transactions ? ` (${updates.transactions.length} transactions)` : ''}? Keep a private file copy before replacing your records.`)) return;
@@ -507,7 +557,7 @@ export const App: React.FC = () => {
     setIsDemoMode(true);
     setHasOnboarded(true);
     setShouldStartTour(true);
-    showToast('Loaded demo data! Tap "Clear Demo" whenever you are ready to start fresh.');
+    showToast('Sample records loaded.');
   };
 
   const handleSelectFresh = async () => {
@@ -720,17 +770,17 @@ export const App: React.FC = () => {
         }`}
       >
         {/* Top App Bar with Light/Dark Mode Switcher */}
-        <Navbar
+        <Navbar tool={tool} open={switchTool} hide={hidden} toggle={toggleAmounts}
           selectedMonth={selectedMonth}
           availableMonths={availableMonths}
-          onSelectMonth={setSelectedMonth}
+          onSelectMonth={month=>{setPeriod(null);setSelectedMonth(month)}}
           onOpenSettings={handleOpenSettings}
           onOpenHelp={handleOpenHelp}
           onTapCoffee={handleTapCoffee}
           diagnosticsExpanded={isDiagnosticsExpanded}
           syncState={serverSyncStatus.state}
           syncLabel={{ local: 'Local', setup: 'Setup', syncing: 'Syncing', connected: 'Synced', offline: 'Queued', conflict: 'Conflict' }[serverSyncStatus.state]}
-          pageTitle={VIEW_TITLES[activeTab]}
+          pageTitle={tool==='search'?'Search':tool==='plan'?'Plan':VIEW_TITLES[activeTab]}
         >
           {/* Compact diagnostics dropdown anchored to the BruFin logo */}
           {isDiagnosticsActive && (
@@ -749,9 +799,9 @@ export const App: React.FC = () => {
 
         {/* Demo Mode Notice Banner */}
         {isDemoMode && (
-          <div className="bg-gradient-to-r from-[#FDF4E7] via-[#FFF8F3] to-[#FDF4E7] dark:from-[var(--brufin-surface-alt)] dark:via-[#202328] dark:to-[var(--brufin-surface-alt)] border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] px-4 py-2 flex items-center justify-between gap-2.5 text-xs animate-fadeIn">
+          <div className="bg-[var(--brufin-surface-alt)] px-4 flex items-center justify-between gap-2.5 text-xs animate-fadeIn">
             <div className="flex min-w-0 items-center gap-2">
-              <span aria-hidden="true" className="text-sm">☕</span>
+
               <p className="text-slate-600 dark:text-slate-300">
                 <strong className="text-[var(--brufin-accent-ink)]">Demo</strong>
                 {browserDemoOnly ? ' · Resets on refresh' : ' · Sample records'}
@@ -760,7 +810,7 @@ export const App: React.FC = () => {
             {browserDemoOnly ? (
               <button
                 onClick={() => setIsInstallGuideOpen(true)}
-                className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-[var(--brufin-accent-bg)] px-3 py-1 text-xs font-bold text-white shadow-sm transition-transform hover:bg-[var(--brufin-accent-bg-hover)] active:scale-95 cursor-pointer"
+                className="inline-flex min-h-10 shrink-0 items-center gap-1 text-xs font-bold text-[var(--brufin-accent-ink)] hover:underline cursor-pointer"
               >
                 <Smartphone className="h-3 w-3" />
                 <span className="sm:hidden">Install</span>
@@ -769,7 +819,7 @@ export const App: React.FC = () => {
             ) : (
               <button
                 onClick={handleClearDemoAndStartFresh}
-                className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-[var(--brufin-accent-bg)] px-3 py-1 text-xs font-bold text-white shadow-sm transition-transform hover:bg-[var(--brufin-accent-bg-hover)] active:scale-95 cursor-pointer"
+                className="inline-flex min-h-10 shrink-0 items-center gap-1 text-xs font-bold text-[var(--brufin-accent-ink)] hover:underline cursor-pointer"
               >
                 <span className="sm:hidden">Start fresh</span>
                 <span className="hidden sm:inline">Clear &amp; Start Fresh</span>
@@ -782,10 +832,15 @@ export const App: React.FC = () => {
         <main
           className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-7"
         >
+          <Privacy.Provider value={hidden}>
+          <Range.Provider value={period}>
+          <WorkspaceTools setPeriod={setPeriod} month={selectedMonth} rows={transactions} edit={handleEditTransaction} add={openCalendarBill}
+            tool={tool} open={switchTool}/>
+          <div hidden={!!tool}>
           <React.Suspense fallback={<div className="py-10 text-center text-sm text-slate-500">Loading view…</div>}>
           <div key={activeTab} className="animate-viewIn">
           {activeTab === 'dashboard' && (
-            <DashboardView
+            <DashboardView onEditTransaction={handleEditTransaction}
               transactions={transactions}
               monthlyTarget={monthlyTarget}
               creditCards={creditCards}
@@ -839,7 +894,7 @@ export const App: React.FC = () => {
           )}
 
           {activeTab === 'cards' && (
-            <CreditCardsView
+            <CreditCardsView plans={plans}
               creditCards={creditCards}
               transactions={transactions}
               selectedMonth={selectedMonth}
@@ -860,6 +915,9 @@ export const App: React.FC = () => {
           )}
           </div>
           </React.Suspense>
+          </div>
+          </Range.Provider>
+          </Privacy.Provider>
         </main>
 
         {/* Bottom Navigation */}
@@ -872,7 +930,7 @@ export const App: React.FC = () => {
       </div>
 
       {/* Modals */}
-      <QuickAddModal
+      <QuickAddModal rows={transactions}
         isOpen={isQuickAddOpen}
         onClose={() => {
           setIsQuickAddOpen(false);
@@ -890,6 +948,7 @@ export const App: React.FC = () => {
       />
 
       <AddRecurringModal
+        defaultMonth={billMonth}
         isOpen={isAddRecurringOpen}
         onClose={() => setIsAddRecurringOpen(false)}
         onSave={handleSaveNewRecurring}

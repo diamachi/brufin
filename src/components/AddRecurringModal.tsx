@@ -10,6 +10,7 @@ import { EXPENSE_CATEGORIES, getCategoryMeta, getCategoryOptions, getPaymentMode
 import { formatINR, getCurrentMonthKey } from '../utils/dateUtils';
 
 interface Props {
+  defaultMonth?: string;
   isOpen: boolean;
   onClose: () => void;
   onSave: (payment: RecurringPayment) => Promise<boolean>;
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export const AddRecurringModal: React.FC<Props> = ({
+  defaultMonth = getCurrentMonthKey(),
   isOpen,
   onClose,
   onSave,
@@ -44,8 +46,10 @@ export const AddRecurringModal: React.FC<Props> = ({
   const [dueDay, setDueDay] = useState(initialData?.dueDay ? initialData.dueDay.toString() : '5');
   const [error, setError] = useState('');
 
+  const [startMonth, setStartMonth] = useState(defaultMonth);
   // Sync when initialData changes
   useEffect(() => {
+    setStartMonth(initialData?.startMonth || defaultMonth);
     if (initialData) {
       setName(initialData.name || '');
       setCategory(initialData.category || defaultCategory);
@@ -68,7 +72,7 @@ export const AddRecurringModal: React.FC<Props> = ({
       setBillingMode('monthly');
       setError('');
     }
-  }, [initialData, isOpen, defaultCategory]);
+  }, [initialData, isOpen, defaultCategory, defaultMonth]);
 
   const paymentModes = useMemo(() => getPaymentModes(creditCards, paymentMethods), [creditCards, paymentMethods]);
   const categoryOptions = useMemo(() => {
@@ -102,7 +106,7 @@ export const AddRecurringModal: React.FC<Props> = ({
     let finalMonths: number | undefined;
     let validityText = 'Ongoing';
 
-    const currentYearMonth = getCurrentMonthKey();
+
 
     if (billingMode === 'total_split') {
       const tot = parseFloat(totalAmount);
@@ -147,7 +151,7 @@ export const AddRecurringModal: React.FC<Props> = ({
       totalAmount: finalTotal,
       durationMonths: finalMonths,
       billingType: billingMode,
-      startMonth: initialData?.startMonth || currentYearMonth,
+      startMonth,
       validTill: validityText,
       frequency: 'Monthly',
       paymentMode,
@@ -347,6 +351,11 @@ export const AddRecurringModal: React.FC<Props> = ({
             </div>
           )}
 
+          <label className="block text-xs font-semibold">First payment month
+            <input className="mt-1.5 block w-full min-w-0 rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] p-3"
+              type="month" required pattern="[0-9]{4}-(0[1-9]|1[0-2])" placeholder="YYYY-MM"
+              value={startMonth} onChange={e=>setStartMonth(e.target.value)}/>
+          </label>
           {/* Due Day & Payment Mode */}
           <div className="grid grid-cols-2 gap-2">
             <div>

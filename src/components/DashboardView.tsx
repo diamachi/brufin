@@ -1,15 +1,13 @@
+import { Privacy } from './Privacy';
 /**
  * Aggregates monthly income, expenses, balances, and portfolio figures into the overview dashboard.
  */
 import React, { useMemo } from 'react';
 import {
-  Calendar,
   AlertCircle,
   CheckCircle2,
   ArrowRight,
   Wallet,
-  ArrowUpRight,
-  ArrowDownLeft,
   ChevronRight,
   Banknote,
   Landmark,
@@ -20,7 +18,9 @@ import { formatINR, getGreetingMessage, formatMonthYear, getCurrentMonthKey } fr
 import { getUnifiedMonthlyBalance } from '../utils/storage';
 import { ExpenseDistributionCard } from './ExpenseDistributionCard';
 
+import { MonthReview } from './WorkspaceTools';
 interface Props {
+  onEditTransaction: (row:Transaction)=>void;
   transactions: Transaction[];
   monthlyTarget: number;
   creditCards: CreditCard[];
@@ -45,28 +45,27 @@ const DashboardViewComponent: React.FC<Props> = ({
   onNavigateToCards,
   onNavigateToLoans,
   onNavigateToBalances,
-  onOpenUpdateBalance,
+  onEditTransaction, onOpenUpdateBalance,
 }) => {
+  React.useContext(Privacy);
   const greeting = getGreetingMessage();
 
   const activeMonthKey = selectedMonth === 'All'
     ? getCurrentMonthKey()
     : selectedMonth;
 
-  const { totalExpense, totalIncome, ccSpending } = useMemo(() => {
+  const { totalExpense, ccSpending } = useMemo(() => {
     let expense = 0;
-    let income = 0;
+
     let cardSpend = 0;
     transactions.forEach((t) => {
       if (!t.date?.startsWith(activeMonthKey)) return;
       if (t.type === 'Expense') {
         expense += t.amount;
         if ((t.paymentMode || '').toLowerCase().includes('credit card')) cardSpend += t.amount;
-      } else if (t.type === 'Income') {
-        income += t.amount;
       }
     });
-    return { totalExpense: expense, totalIncome: income, ccSpending: cardSpend };
+    return { totalExpense: expense, ccSpending: cardSpend };
   }, [transactions, activeMonthKey]);
 
   const remainingBudget = monthlyTarget - totalExpense;
@@ -83,26 +82,7 @@ const DashboardViewComponent: React.FC<Props> = ({
 
   return (
     <div className="dashboard-container space-y-4 animate-fadeIn">
-      {/* 1. Greeting & EOM Banner (compact info is also available in the dashboard cards on phones) */}
-      <div className="hidden sm:flex p-4 sm:p-5 rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm items-center justify-between gap-3 transition-colors">
-        <div className="space-y-0.5 min-w-0">
-          <div className="flex items-center space-x-1.5 text-slate-500 dark:text-[var(--brufin-muted-on-dark)] text-xs font-semibold uppercase tracking-wider">
-            <Calendar className="w-3.5 h-3.5 shrink-0" />
-            <span className="break-words">Dashboard • {greeting.dateText}</span>
-          </div>
-          <p className="text-slate-900 dark:text-[var(--brufin-on-dark)] text-sm sm:text-base font-bold break-words">
-            {greeting.daysLeft === 0 ? "Last day of the month!" : `${greeting.daysLeft} days left this month`}
-          </p>
-        </div>
-        <div className="flex items-center space-x-3 text-right shrink-0">
-          <div>
-            <span className="text-xs text-slate-400 dark:text-[var(--brufin-muted-on-dark)] block uppercase font-bold">Target</span>
-            <span className="text-sm sm:text-base font-black text-slate-700 dark:text-slate-200">{formatINR(monthlyTarget)}</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="dashboard-summary-grid grid grid-cols-1 items-start gap-4">
+      <div className="dashboard-summary-grid grid grid-cols-1 gap-4">
       {/* 2. Budget Health Card with Direct Link to Expenses Page */}
       <div data-tour="budget-card" className={`p-4 sm:p-5 rounded-3xl border transition-all shadow-sm dark:shadow-xl ${
         isBudgetOvershot
@@ -111,7 +91,7 @@ const DashboardViewComponent: React.FC<Props> = ({
       }`}>
         <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">
-            Monthly Target Status{selectedMonth === 'All' && ` · ${formatMonthYear(activeMonthKey)}`}
+            Budget · {activeMonthKey === getCurrentMonthKey() ? (greeting.daysLeft === 0 ? 'Last day' : greeting.daysLeft + ' days left') : formatMonthYear(activeMonthKey)}
           </span>
           <span className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 shrink-0 ${
             isBudgetOvershot
@@ -143,24 +123,17 @@ const DashboardViewComponent: React.FC<Props> = ({
                 ? `Overshot by ${formatINR(Math.abs(remainingBudget))}`
                 : `Budget remaining ${formatINR(remainingBudget)}`}
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {totalExpense === 0
-              ? 'Add your first expense to start tracking your budget.'
-              : isBudgetOvershot
-                ? `Spending exceeded monthly target of ${formatINR(monthlyTarget)}.`
-                : `${formatINR(totalExpense)} spent of ${formatINR(monthlyTarget)}. Excludes unpaid bills.`}
-          </p>
         </div>
 
         {/* Progress Bar */}
-        <div className="space-y-1.5 mb-1 sm:mb-5">
+        <div className="space-y-1.5 mb-1">
           <div className="flex justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
             <button
               type="button"
               onClick={onNavigateToTransactions}
               className="-my-2.5 inline-flex min-h-11 items-center gap-1 underline decoration-slate-400/50 underline-offset-2 transition-colors hover:text-slate-900 dark:hover:text-white"
             >
-              <span>Spent: {formatINR(totalExpense)}</span>
+              <span>{formatINR(totalExpense)} spent of {formatINR(monthlyTarget)}</span>
               <ArrowRight className="w-3 h-3 inline" />
             </button>
             <span>{spentPercent}%</span>
@@ -179,40 +152,11 @@ const DashboardViewComponent: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Quick Navigate Buttons: Expenses & Income */}
-        <div className="hidden sm:grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-[var(--brufin-line)]">
-          <button
-            onClick={onNavigateToTransactions}
-            className="flex items-center justify-between gap-3 rounded-xl p-2 text-left transition-colors hover:bg-slate-50 dark:hover:bg-[var(--brufin-surface-alt)] group"
-          >
-            <div>
-              <span className="text-xs text-slate-500 dark:text-slate-400 uppercase font-bold flex items-center gap-1">
-                <ArrowDownLeft className="w-3 h-3 text-rose-500" /> Expenses
-              </span>
-              <span className="text-xs font-extrabold text-slate-800 dark:text-white block mt-0.5">{formatINR(totalExpense)}</span>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-800 dark:group-hover:text-white transition-colors" />
-          </button>
-
-          <button
-            onClick={onNavigateToIncome}
-            className="flex items-center justify-between gap-3 rounded-xl p-2 text-left transition-colors hover:bg-slate-50 dark:hover:bg-[var(--brufin-surface-alt)] group"
-          >
-            <div>
-              <span className="text-xs text-slate-500 dark:text-slate-400 uppercase font-bold flex items-center gap-1">
-                <ArrowUpRight className="w-3 h-3 text-[var(--brufin-positive-ink)] dark:text-[var(--brufin-positive-ink)]" /> Income
-              </span>
-              <span className="text-xs font-extrabold text-[var(--brufin-positive-ink)] dark:text-[var(--brufin-positive-ink)] block mt-0.5">{formatINR(totalIncome)}</span>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-800 dark:group-hover:text-white transition-colors" />
-          </button>
-        </div>
+      </div>
+      <MonthReview month={activeMonthKey} rows={transactions} income={onNavigateToIncome} expenses={onNavigateToTransactions}/>
       </div>
 
-      </div>
-
-      {/* 4. Unified Expense Distribution (Monthly, Day-wise, Specific Date) */}
-      <ExpenseDistributionCard
+      <ExpenseDistributionCard onEditTransaction={onEditTransaction}
         key={selectedMonth}
         transactions={transactions}
         selectedMonth={selectedMonth}

@@ -1,3 +1,4 @@
+import { EmptyArt } from './EmptyArt';
 /**
  * Shows loan balances and repayment projections and manages add/edit/delete interactions.
  */
@@ -12,7 +13,6 @@ import {
   Trash2,
   X,
   Zap,
-  TrendingDown,
 } from 'lucide-react';
 import { LoanItem } from '../types';
 import { formatINR, getTodayDateString } from '../utils/dateUtils';
@@ -25,7 +25,15 @@ interface Props {
 
 export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
   const [selectedLoanId, setSelectedLoanId] = useState<string>(loans[0]?.id || '');
-  const [extraPayment, setExtraPayment] = useState<number>(1000);
+  const [extraInput, setExtraInput] = useState('0');
+  const [lumpInput, setLumpInput] = useState('');
+  const extraPayment = Number(extraInput);
+  const [sliderMax, setSliderMax] = useState(100000);
+  const changeExtra = (input: string) => {
+    if (!/^\d*$/.test(input) || !Number.isSafeInteger(Number(input))) return;
+    setExtraInput(input);
+    if (Number(input) > sliderMax) setSliderMax(Math.ceil(Number(input) / 10000) * 10000);
+  };
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -37,6 +45,13 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
   const [formPayment, setFormPayment] = useState('');
 
   const activeLoan = loans.find((l) => l.id === selectedLoanId) || loans[0];
+
+  const lumpSum = Math.min(Number(lumpInput), activeLoan?.currentPrincipal ?? 0);
+  React.useEffect(() => {
+    setLumpInput('');
+    setExtraInput('0');
+    setSliderMax(100000);
+  }, [activeLoan?.id]);
 
   // Payoff calculations
   const calculation = useMemo(() => {
@@ -58,7 +73,7 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
     }
 
     const base = loanPayoff(P, monthlyRate, baseM);
-    const accelerated = loanPayoff(P, monthlyRate, totalM);
+    const accelerated = loanPayoff(P, monthlyRate, totalM, lumpSum);
     if (!base || !accelerated) return { isValid: false, error: 'Check the loan amount, interest rate and payment.' };
     const accelMonths = accelerated.months;
     const accelTotalInterest = accelerated.interest;
@@ -68,14 +83,14 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
     // Target payoff date
     const today = new Date();
     const payoffDate = new Date(today.getFullYear(), today.getMonth() + Math.ceil(accelMonths), 1);
-    const payoffDateStr = payoffDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    const payoffDateStr = accelMonths === 0 ? 'Today' : payoffDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 
     const totalMonths = Math.ceil(accelMonths);
     const years = Math.floor(totalMonths / 12);
     const remainingMonths = totalMonths % 12;
     const durationText = years > 0
       ? `${years} yr${years > 1 ? 's' : ''} ${remainingMonths > 0 ? `${remainingMonths} mo` : ''}`
-      : `${totalMonths} months`;
+      : totalMonths === 1 ? '1 month' : `${totalMonths} months`;
 
     return {
       isValid: true,
@@ -87,7 +102,7 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
       monthsSaved,
       interestSaved,
     };
-  }, [activeLoan, extraPayment]);
+  }, [activeLoan, extraPayment, lumpSum]);
 
   const totalOutstanding = loans.reduce((sum, l) => sum + l.currentPrincipal, 0);
   const totalMonthlyEMI = loans.reduce((sum, l) => sum + l.monthlyPayment, 0);
@@ -196,9 +211,7 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
       {/* 2. Select Loan to Predict */}
       {loans.length === 0 ? (
         <div className="p-8 text-center rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
-            <TrendingDown className="w-6 h-6" />
-          </div>
+          <EmptyArt kind="loan"/>
           <h3 className="text-sm font-bold text-slate-800 dark:text-[var(--brufin-on-dark)]">No Loans Tracked</h3>
           <p className="text-xs text-slate-500 dark:text-[var(--brufin-muted-on-dark)] max-w-xs mx-auto">
             Add a loan or mortgage to calculate early payoff dates, interest savings, and simulate extra monthly prepayments.
@@ -276,35 +289,81 @@ export const LoansView: React.FC<Props> = ({ loans, onUpdateLoans }) => {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center space-x-1.5 text-xs font-bold text-[var(--brufin-accent-ink)]">
                         <Zap className="w-4 h-4 fill-current" />
-                        <span>Payoff Accelerator Simulator</span>
+                        <span>Extra per month (₹)</span>
                       </div>
-                      <span className="text-xs font-black text-[var(--brufin-accent-ink)] px-2.5 py-1 rounded-lg bg-[var(--brufin-accent-bg)]/15 border border-[var(--brufin-accent-border)]/30">
-                        +{formatINR(extraPayment)} / mo
-                      </span>
+                      <input
+                        aria-label="Custom extra monthly repayment in rupees"
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="0"
+                        value={extraInput}
+                        onFocus={e => e.target.select()}
+                        onChange={e => changeExtra(e.target.value)}
+                        onBlur={() => setExtraInput(String(extraPayment))}
+                        className="h-11 w-36 rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] px-3 text-right font-bold tabular-nums"
+                      />
                     </div>
-
-                    <div className="space-y-1.5">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {[15000, 25000, 50000, 100000].map(amount => (
+                        <button key={amount} type="button" className="bf-btn"
+                          aria-pressed={amount === extraPayment}
+                          onClick={() => { setSliderMax(100000); changeExtra(String(amount)); }}>
+                          {formatINR(amount)}
+                        </button>
+                      ))}
+                    </div>
+                    <div>
                       <input
                         aria-label="Extra monthly repayment in rupees"
                         type="range"
                         min="0"
-                        max="15000"
+                        max={sliderMax}
                         step="500"
                         value={extraPayment}
-                        onChange={(e) => setExtraPayment(parseFloat(e.target.value))}
-                        className="w-full cursor-pointer"
+                        aria-valuetext={formatINR(extraPayment)}
+                        onChange={e => changeExtra(e.target.value)}
+                        className="h-7 w-full cursor-pointer"
                       />
-                      <div className="flex items-center justify-between text-xs text-slate-400 dark:text-[var(--brufin-muted-on-dark)] font-medium px-0.5">
-                        <span>+₹0</span>
-                        <span>+₹7,500</span>
-                        <span>+₹15,000 / mo</span>
+                      <div className="flex justify-between text-xs font-medium">
+                        <span>{formatINR(0)}</span>
+                        <span>{formatINR(sliderMax)}</span>
                       </div>
                     </div>
-
-                    {extraPayment > 0 && calculation.monthsSaved > 0 && (
-                      <div className="flex flex-col justify-between gap-1.5 pt-1 text-xs text-slate-700 dark:text-[var(--brufin-on-dark)] sm:flex-row sm:items-center animate-fadeIn">
-                        <span>You become debt-free <strong className="text-[var(--brufin-accent-ink)]">{calculation.monthsSaved} months sooner</strong></span>
-                        <span className="font-bold text-[var(--brufin-accent-ink)]">Save {formatINR(calculation.interestSaved)}</span>
+                    <label className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[var(--brufin-accent-ink)]">
+                      One-time prepayment (₹)
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0"
+                        value={lumpInput}
+                        onFocus={e => e.target.select()}
+                        onChange={e => {
+                          const value = e.target.value;
+                          if (/^\d{0,13}(?:\.\d{0,2})?$/.test(value) && value !== '.') setLumpInput(value);
+                        }}
+                        className="h-11 w-36 rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] px-3 text-right font-bold tabular-nums"
+                      />
+                    </label>
+                    {Number(lumpInput) > lumpSum && <p role="status" className="text-xs">
+                      Prepayment capped at the outstanding principal of {formatINR(lumpSum)}.
+                    </p>}
+                    <p className="text-xs leading-relaxed">
+                      {lumpSum > 0 && <>After prepayment · <strong>{formatINR(activeLoan.currentPrincipal - lumpSum)}</strong> remaining. </>}
+                      {calculation.totalMonths > 0 && <>EMI + extra · <strong>{formatINR(activeLoan.monthlyPayment + extraPayment)}</strong> per month</>}
+                    </p>
+                    {(extraPayment > 0 || lumpSum > 0) && (
+                      <div className="rounded-2xl bg-[var(--brufin-surface-alt)] p-4 text-xs space-y-3">
+                        <div className="flex justify-between items-center gap-2">
+                          <span>Compared with your regular EMI</span>
+                          <button type="button" className="font-bold underline underline-offset-2" onClick={() => {
+                            setLumpInput(''); setExtraInput('0'); setSliderMax(100000);
+                          }}>Reset</button>
+                        </div>
+                        <div aria-live="polite" className="grid grid-cols-2 gap-3">
+                          <span>Interest saved<strong className="block text-base text-[var(--brufin-positive-ink)]">{formatINR(calculation.interestSaved)}</strong></span>
+                          <span>Tenure saved<strong className="block text-base text-[var(--brufin-positive-ink)]">{calculation.monthsSaved} {calculation.monthsSaved === 1 ? 'month' : 'months'}</strong></span>
+                        </div>
+                        <p>Assumes payment today, before the next interest charge. Excludes fees. Total paid includes the lump sum.</p>
                       </div>
                     )}
                   </div>

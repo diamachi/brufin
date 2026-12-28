@@ -123,3 +123,8 @@ export interface PaymentMethodItem {
   icon?: string;
   isCustom?: boolean;
 }
+
+export type Plan =
+  | { id: string; kind: 'goal'; name: string; target: number; saved: number }
+  | { id: string; kind: 'worth'; month: string; cash: number; assets: number; debt: number }
+  | { id: string; kind: 'bill'; cardId: string; statement: string; due: string; paid: number };

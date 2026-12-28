@@ -1,3 +1,6 @@
+import { Range, inPeriod, periodLabel, periodDays } from './Range';
+import { EmptyArt } from './EmptyArt';
+import { Privacy } from './Privacy';
 /**
  * Filters expense records for the selected month, groups them by date, and highlights recurring bills that still need posting.
  */
@@ -49,6 +52,7 @@ const ExpenseRow = React.memo(function ExpenseRow({
   onEditTransaction,
   onDeleteTransaction,
 }: ExpenseRowProps) {
+  React.useContext(Privacy);
   const meta = getCategoryMeta(t.category);
   const categoryColor = getThemedCategoryColor(meta.name, meta.color);
   return (
@@ -109,6 +113,8 @@ const ExpensesViewComponent: React.FC<Props> = ({
   paymentMethods = [],
   expenseCategories,
 }) => {
+  const period = React.useContext(Range);
+  React.useContext(Privacy);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [paymentModeFilter, setPaymentModeFilter] = useState('All');
@@ -144,7 +150,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
       if (t.type !== 'Expense') return false;
 
       // Month filter
-      if (selectedMonth !== 'All' && (!t.date || !t.date.startsWith(selectedMonth))) {
+      if (!inPeriod(t.date,period,selectedMonth)) {
         return false;
       }
 
@@ -172,7 +178,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
 
       return true;
     });
-  }, [transactions, selectedMonth, categoryFilter, paymentModeFilter, searchQuery]);
+  }, [transactions, selectedMonth, period, categoryFilter, paymentModeFilter, searchQuery]);
 
   // Aggregate stats
   const totalExpenseAmount = useMemo(() => {
@@ -182,6 +188,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
   // Compute days in period & days elapsed for accurate daily average
   const { daysElapsed } = useMemo(() => {
     const today = new Date();
+    if (period) return { daysElapsed: periodDays(period) };
     if (selectedMonth === 'All') {
       const dates = new Set(expenseTransactions.map((t) => t.date));
       const count = Math.max(1, dates.size);
@@ -194,7 +201,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
     return {
       daysElapsed: Math.max(1, elapsed),
     };
-  }, [selectedMonth, expenseTransactions]);
+  }, [selectedMonth, period, expenseTransactions]);
 
   const avgDailyTotal = Math.round(totalExpenseAmount / daysElapsed);
 
@@ -214,7 +221,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
       {/* 1. Page Header & Stats Banner */}
       <ScreenSummaryHeader
         icon={Receipt}
-        eyebrow={`Expenses · ${selectedMonth === 'All' ? 'All Time' : formatMonthYear(selectedMonth)}`}
+        eyebrow={`Expenses · ${period ? periodLabel(period) : selectedMonth === 'All' ? 'All Time' : formatMonthYear(selectedMonth)}`}
         value={formatINR(totalExpenseAmount)}
         tone="accent"
         description={
@@ -496,9 +503,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
       <div className="space-y-4">
         {expenseTransactions.length === 0 ? (
           <div className="p-8 rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] text-center space-y-3">
-            <div className="w-12 h-12 rounded-full bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface-alt)] flex items-center justify-center mx-auto text-[var(--brufin-accent-ink)]">
-              <Receipt className="w-6 h-6 stroke-[1.5]" />
-            </div>
+            <EmptyArt kind="expense"/>
             <div>
               <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">No expenses found</h4>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -509,7 +514,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
             </div>
           </div>
         ) : (
-          <HistoryList rows={expenseTransactions} key={JSON.stringify([selectedMonth, categoryFilter, paymentModeFilter, searchQuery])}>
+          <HistoryList rows={expenseTransactions} key={JSON.stringify([selectedMonth, period, categoryFilter, paymentModeFilter, searchQuery])}>
           {({ date: dateKey, items, total, count }) => (
             <div
               key={dateKey}

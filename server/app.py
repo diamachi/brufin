@@ -37,7 +37,7 @@ ALLOWED_ORIGINS = {
 }
 DB_LOCK = threading.RLock()
 COLLECTIONS = (
-    "transactions", "creditCards", "recurringPayments", "investments", "loans", "bankAccounts",
+    "plans", "transactions", "creditCards", "recurringPayments", "investments", "loans", "bankAccounts",
     "monthlyBalances", "paymentMethods", "expenseCategories", "incomeCategories",
 )
 
@@ -159,6 +159,7 @@ def initialize_db() -> None:
             legacy = db.execute("SELECT data_json FROM app_state WHERE id=1").fetchone()
             if legacy and legacy["data_json"]:
                 snapshot = json.loads(legacy["data_json"])
+                snapshot.setdefault("plans", [])
                 db.execute("BEGIN IMMEDIATE")
                 write_records(db, snapshot)
                 db.execute(
@@ -227,6 +228,16 @@ def valid_record(name: str, row: dict) -> bool:
             return month("month") and number("startBalance") and number("endBalance")
         if name == "bankAccounts":
             return text("bankName") and text("accountName")
+        if name == "plans":
+            if row.get("kind") == "goal":
+                return text("name") and positive("target") and number("saved") and row["saved"] >= 0
+            if row.get("kind") == "worth":
+                return (month("month") and row["id"] == "worth:" + row["month"] and number("cash")
+                        and number("assets") and row["assets"] >= 0 and number("debt") and row["debt"] >= 0)
+            return (row.get("kind") == "bill" and text("cardId") and text("statement") and text("due")
+                    and row["id"] == "bill:" + row["cardId"] + ":" + row["statement"]
+                    and date.fromisoformat(row["due"]) >= date.fromisoformat(row["statement"])
+                    and number("paid") and row["paid"] >= 0)
         if not text("name"):
             return False
         if name == "creditCards":
@@ -281,7 +292,7 @@ def read_state(db: sqlite3.Connection) -> dict:
         data["monthlyTarget"] = state["monthly_target"]
         for row in db.execute("SELECT collection, data_json FROM records ORDER BY collection, item_id").fetchall():
             data[row["collection"]].append(json.loads(row["data_json"]))
-    return {"revision": state["revision"], "data": data, "updatedAt": state["updated_at"]}
+    return {"supportsPlans": True, "revision": state["revision"], "data": data, "updatedAt": state["updated_at"]}
 
 
 def json_response(handler: BaseHTTPRequestHandler, status: int, value: object) -> None:
@@ -520,6 +531,8 @@ class BruFinHandler(BaseHTTPRequestHandler):
             "transactions", "creditCards", "recurringPayments", "monthlyTarget", "investments",
             "loans", "bankAccounts", "monthlyBalances", "paymentMethods", "expenseCategories", "incomeCategories",
         }
+        if "plans" in data:
+            required.add("plans")
         if not required.issubset(data):
             json_response(self, 400, {"error": "The BruFin data snapshot is incomplete"})
             return
@@ -560,6 +573,8 @@ class BruFinHandler(BaseHTTPRequestHandler):
             db.execute("BEGIN IMMEDIATE")
             prior = db.execute("SELECT revision FROM mutations WHERE mutation_id=?", (mutation_id,)).fetchone()
             current = read_state(db)
+            # Older clients cannot edit or erase planning records.
+            data.setdefault("plans", (current["data"] or {}).get("plans", []))
             if prior:
                 db.execute("COMMIT")
                 current["duplicate"] = True
