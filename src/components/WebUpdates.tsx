@@ -45,6 +45,11 @@ export function UpdateSettings({ update }: { update: WebUpdate }) {
 }
 
 const highlights: Record<string, string[]> = {
+  '0.9.3': [
+    'Expense and income histories open in batches of 100. Search and totals still cover all matching entries.',
+    'Android system backups are disabled. Use Save backup before uninstalling or switching phones.',
+    'New self-hosted servers require the server token by default. Existing connections stay paired.',
+  ],
   '0.9.2': [
     'Use Save backup in Settings to keep a private JSON file. Weekly reminders appear when you have changes.',
     'Find automatic local copies and restore options under Settings → Sync & data.',

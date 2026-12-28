@@ -1,6 +1,7 @@
 /**
  * Filters expense records for the selected month, groups them by date, and highlights recurring bills that still need posting.
  */
+import { HistoryList } from './HistoryList';
 import React, { useState, useMemo } from 'react';
 import {
   Search,
@@ -137,6 +138,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
 
   // Filtered expense transactions only
   const expenseTransactions = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
     return transactions.filter((t) => {
       // Must be an Expense
       if (t.type !== 'Expense') return false;
@@ -157,8 +159,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
       }
 
       // Search query
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
+      if (query) {
         const descMatch = (t.description || '').toLowerCase().includes(query);
         const catMatch = (t.category || '').toLowerCase().includes(query);
         const modeMatch = (t.paymentMode || '').toLowerCase().includes(query);
@@ -196,36 +197,6 @@ const ExpensesViewComponent: React.FC<Props> = ({
   }, [selectedMonth, expenseTransactions]);
 
   const avgDailyTotal = Math.round(totalExpenseAmount / daysElapsed);
-
-  // Sorted expenses newest first
-  const sortedExpenses = useMemo(() => {
-    return [...expenseTransactions].sort((a, b) => {
-      const dateA = a.date || '';
-      const dateB = b.date || '';
-      return dateB.localeCompare(dateA);
-    });
-  }, [expenseTransactions]);
-
-  // Group sorted expenses by date with daily totals
-  const groupedByDate = useMemo(() => {
-    const groups: { dateKey: string; items: Transaction[]; total: number }[] = [];
-    const map = new Map<string, Transaction[]>();
-
-    sortedExpenses.forEach((t) => {
-      const key = t.date || 'Unknown Date';
-      if (!map.has(key)) {
-        map.set(key, []);
-      }
-      map.get(key)!.push(t);
-    });
-
-    map.forEach((items, dateKey) => {
-      const total = items.reduce((sum, t) => sum + t.amount, 0);
-      groups.push({ dateKey, items, total });
-    });
-
-    return groups;
-  }, [sortedExpenses]);
 
   const formatDateHeader = (dateStr: string) => {
     if (!dateStr || dateStr === 'Unknown Date') return 'Other Expenses';
@@ -523,7 +494,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
 
       {/* 4. Complete Scrollable Expense List (Grouped by Date, Minimal Cards) */}
       <div className="space-y-4">
-        {groupedByDate.length === 0 ? (
+        {expenseTransactions.length === 0 ? (
           <div className="p-8 rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] text-center space-y-3">
             <div className="w-12 h-12 rounded-full bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface-alt)] flex items-center justify-center mx-auto text-[var(--brufin-accent-ink)]">
               <Receipt className="w-6 h-6 stroke-[1.5]" />
@@ -538,7 +509,8 @@ const ExpensesViewComponent: React.FC<Props> = ({
             </div>
           </div>
         ) : (
-          groupedByDate.map(({ dateKey, items, total }) => (
+          <HistoryList rows={expenseTransactions} key={JSON.stringify([selectedMonth, categoryFilter, paymentModeFilter, searchQuery])}>
+          {({ date: dateKey, items, total, count }) => (
             <div
               key={dateKey}
               className="brufin-history-group space-y-1.5"
@@ -550,7 +522,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
                   {formatDateHeader(dateKey)}
                 </span>
                 <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">
-                  {items.length} {items.length === 1 ? 'item' : 'items'} • {formatINR(total)}
+                  {items.length < count && `${items.length} of `}{count} {count === 1 ? 'item' : 'items'} • {formatINR(total)}
                 </span>
               </div>
 
@@ -566,7 +538,8 @@ const ExpensesViewComponent: React.FC<Props> = ({
                 ))}
               </div>
             </div>
-          ))
+          )}
+          </HistoryList>
         )}
       </div>
     </div>

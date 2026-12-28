@@ -313,6 +313,8 @@ class BruFinHandler(BaseHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: http:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         super().end_headers()
 
     def do_OPTIONS(self) -> None:
@@ -331,7 +333,7 @@ class BruFinHandler(BaseHTTPRequestHandler):
         """Reject unauthenticated calls; for authenticated device requests, refresh device presence and prune stale entries."""
         if self.authorized():
             with DB_LOCK, closing(connect_db()) as db:
-                db.execute("UPDATE server_setup SET bootstrap_claimed=1 WHERE id=1")
+                db.execute("UPDATE server_setup SET bootstrap_claimed=1 WHERE id=1 AND bootstrap_claimed=0")
                 client_id = self.headers.get("X-BruFin-Client-Id", "").strip()
                 if client_id and len(client_id) <= 128 and all(char.isalnum() or char in "-_" for char in client_id):
                     name = " ".join(self.headers.get("X-BruFin-Device-Name", "BruFin device").split())[:48]
@@ -430,7 +432,7 @@ class BruFinHandler(BaseHTTPRequestHandler):
                     db.execute("COMMIT")
                     json_response(self, 409, {"error": "First-run setup has already been claimed or the server is not empty"})
                     return
-                db.execute("UPDATE server_setup SET bootstrap_claimed=1 WHERE id=1")
+                db.execute("UPDATE server_setup SET bootstrap_claimed=1 WHERE id=1 AND bootstrap_claimed=0")
                 db.execute("COMMIT")
             json_response(self, 200, {"token": API_TOKEN})
             return
@@ -604,8 +606,6 @@ class BruFinHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "no-referrer")
         if candidate.name in ("index.html", "version.json", "sw.js"):
             self.send_header("Cache-Control", "no-cache")
         else:

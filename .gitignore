@@ -54,3 +54,6 @@ android/local.properties
 android/.cxx/
 android/captures/
 *.iml
+
+# Private financial exports
+brufin_backup_*.json

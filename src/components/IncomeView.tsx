@@ -1,6 +1,7 @@
 /**
  * Displays and filters monthly income records and routes create/edit/delete actions back to application state.
  */
+import { HistoryList } from './HistoryList';
 import React, { useState, useMemo } from 'react';
 import {
   Search,
@@ -129,6 +130,7 @@ const IncomeViewComponent: React.FC<Props> = ({
 
   // Filtered income transactions
   const filtered = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
     return incomeTransactions.filter((t) => {
       // Month filter
       if (selectedMonth !== 'All' && (!t.date || !t.date.startsWith(selectedMonth))) {
@@ -146,8 +148,7 @@ const IncomeViewComponent: React.FC<Props> = ({
       }
 
       // Search query
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
+      if (query) {
         const descMatch = (t.description || '').toLowerCase().includes(query);
         const catMatch = (t.category || '').toLowerCase().includes(query);
         const modeMatch = (t.paymentMode || '').toLowerCase().includes(query);
@@ -164,21 +165,6 @@ const IncomeViewComponent: React.FC<Props> = ({
 
   // Total Income
   const totalIncome = filtered.reduce((sum, t) => sum + t.amount, 0);
-
-  // Group by date
-  const groupedByDate = useMemo(() => {
-    const groups: Record<string, Transaction[]> = {};
-    filtered.forEach((t) => {
-      const dateKey = t.date || 'Unknown Date';
-      if (!groups[dateKey]) groups[dateKey] = [];
-      groups[dateKey].push(t);
-    });
-    return groups;
-  }, [filtered]);
-
-  const sortedDates = useMemo(() => {
-    return Object.keys(groupedByDate).sort((a, b) => b.localeCompare(a));
-  }, [groupedByDate]);
 
   return (
     <div className="space-y-4 animate-fadeIn">
@@ -202,7 +188,7 @@ const IncomeViewComponent: React.FC<Props> = ({
           eyebrow="Income · Total Inflows Received"
           value={`+${formatINR(totalIncome)}`}
           tone="positive"
-          description={`${incomeTransactions.length} ${incomeTransactions.length === 1 ? 'entry' : 'entries'} recorded this ${selectedMonth === 'All' ? 'period' : 'month'}`}
+          description={`${filtered.length} matching ${filtered.length === 1 ? 'entry' : 'entries'}`}
           action={
             <button
               type="button"
@@ -308,7 +294,7 @@ const IncomeViewComponent: React.FC<Props> = ({
       </div>
 
       {/* 3. Income Transaction List Grouped by Date */}
-      {sortedDates.length === 0 ? (
+      {filtered.length === 0 ? (
         <div className="p-8 text-center rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3">
           <Coins className="w-10 h-10 text-slate-400 mx-auto" />
           <p className="text-slate-500 dark:text-slate-400 text-xs">No income entries match your search filters.</p>
@@ -321,11 +307,8 @@ const IncomeViewComponent: React.FC<Props> = ({
         </div>
       ) : (
         <div className="space-y-4">
-          {sortedDates.map((dateStr) => {
-            const items = groupedByDate[dateStr];
-            const dayIncome = items.reduce((sum, t) => sum + t.amount, 0);
-
-            return (
+          <HistoryList rows={filtered} key={JSON.stringify([selectedMonth, categoryFilter, paymentModeFilter, searchQuery])}>
+            {({ date: dateStr, items, total: dayIncome, count }) => (
               <div
                 key={dateStr}
                 className="brufin-history-group space-y-1.5"
@@ -333,7 +316,7 @@ const IncomeViewComponent: React.FC<Props> = ({
               >
                 {/* Date Header */}
                 <div className="flex items-center justify-between px-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  <span>{formatDateLabel(dateStr)}</span>
+                  <span>{formatDateLabel(dateStr)}{items.length < count && ` · ${items.length} of ${count}`}</span>
                   <span className="text-[var(--brufin-positive-ink)] dark:text-[var(--brufin-positive-ink)]">+{formatINR(dayIncome)}</span>
                 </div>
 
@@ -349,8 +332,8 @@ const IncomeViewComponent: React.FC<Props> = ({
                   ))}
                 </div>
               </div>
-            );
-          })}
+            )}
+          </HistoryList>
         </div>
       )}
     </div>

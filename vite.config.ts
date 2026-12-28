@@ -13,6 +13,14 @@ export default defineConfig({
     tailwindcss(),
     {
       name: 'brufin-web-version',
+      transformIndexHtml() {
+        // The self-hosted server sets its own headers. Android injects its native bridge.
+        if (process.env.VITE_HOSTED_DEMO_ONLY !== 'true') return [];
+        return [{ tag: 'meta', attrs: {
+          'http-equiv': 'Content-Security-Policy',
+          content: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: http:; object-src 'none'; base-uri 'none'; form-action 'none'",
+        }, injectTo: 'head-prepend' }];
+      },
       generateBundle(_, bundle) {
         const entry = Object.values(bundle).find(file => file.type === 'chunk' && file.isEntry);
         if (!entry) this.error('Missing BruFin entry module');

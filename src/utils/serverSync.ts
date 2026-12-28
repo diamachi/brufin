@@ -115,7 +115,11 @@ export function setHttpServerAllowed(allowed: boolean): void {
 
 /** Reject an HTTP server URL unless the user has enabled trusted LAN/VPN HTTP connections. */
 function assertHttpServerAllowed(serverUrl: string): void {
-  if (!Capacitor.isNativePlatform() || !serverUrl.toLowerCase().startsWith('http://')) return;
+  const parsed = new URL(serverUrl);
+  if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error('Use a direct server URL without embedded credentials, query parameters or fragments.');
+  }
+  if (!Capacitor.isNativePlatform() || parsed.protocol !== 'http:') return;
   if (!isHttpServerAllowed()) {
     throw new Error('This server uses HTTP. Turn on “Allow HTTP for trusted LAN/VPN” before connecting. HTTP does not encrypt your BruFin data or access token.');
   }
@@ -224,6 +228,7 @@ async function request<T>(path: string, init: RequestInit = {}, config = parseCo
   try {
     response = await fetch(`${config.serverUrl}${path}`, {
       ...init,
+      redirect: 'error',
       cache: 'no-store',
       headers: {
         Authorization: `Bearer ${config.token}`,
@@ -306,7 +311,7 @@ export async function isServerBootstrapAvailable(serverUrlInput: string): Promis
   if (!/^https?:\/\//i.test(serverUrl)) return false;
   try {
     assertHttpServerAllowed(serverUrl);
-    const response = await fetch(`${serverUrl}/api/health`, { cache: 'no-store' });
+    const response = await fetch(`${serverUrl}/api/health`, { cache: 'no-store', redirect: 'error' });
     const payload = await response.json().catch(() => ({}));
     return response.ok && payload.bootstrapAvailable === true;
   } catch {
@@ -319,6 +324,7 @@ export async function claimServerBootstrap(serverUrlInput: string): Promise<stri
   if (!/^https?:\/\//i.test(serverUrl)) throw new Error('Enter a valid BruFin server URL.');
   assertHttpServerAllowed(serverUrl);
   const response = await fetch(`${serverUrl}/api/bootstrap/claim`, {
+    cache: 'no-store', redirect: 'error',
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
@@ -337,6 +343,7 @@ export async function createServerPairingCode(serverUrlInput: string, tokenInput
   if (!/^https?:\/\//i.test(serverUrl) || !token) throw new Error('Connect to your server before pairing another device.');
   assertHttpServerAllowed(serverUrl);
   const response = await fetch(`${serverUrl}/api/pairing`, {
+    cache: 'no-store', redirect: 'error',
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: '{}',
@@ -356,12 +363,13 @@ export async function exchangeServerPairingCode(serverUrlInput: string, code: st
   let response: Response;
   try {
     response = await fetch(`${serverUrl}/api/pairing/exchange`, {
+      cache: 'no-store', redirect: 'error',
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code }),
     });
   } catch {
-    throw new Error(`Could not reach the server at ${serverUrl}. Verify that the phone and server share the same LAN/VPN and that the configured port is open.`);
+    throw new Error(`Could not reach the server. Verify that the phone and server share the same LAN/VPN and that the configured port is open.`);
   }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || typeof payload.token !== 'string') {

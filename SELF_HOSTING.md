@@ -9,7 +9,7 @@ This guide covers both Docker Compose from source and the prebuilt Docker Hub im
 | Setup | Image/source | Persistent storage |
 | --- | --- | --- |
 | Docker Compose on a Mac or Linux host | Build from this repository | `./data/` beside `docker-compose.yml` |
-| Portainer on a homelab | `diamachi/brufin:latest` by default; pin with `BRUFIN_IMAGE` (for example `diamachi/brufin:v0.9.2`, also `ghcr.io/diamachi/brufin:v0.9.2`) | Named Docker volume `brufin-data` |
+| Portainer on a homelab | `diamachi/brufin:latest` by default; pin with `BRUFIN_IMAGE` (for example `diamachi/brufin:v0.9.3`, also `ghcr.io/diamachi/brufin:v0.9.3`) | Named Docker volume `brufin-data` |
 
 In both setups, the container listens internally on port `8080` and publishes host port `8780` by default. You can choose another host port with `BRUFIN_HTTP_PORT`.
 
@@ -45,14 +45,14 @@ Requirements: a homelab machine with Docker and Portainer, and host port `8780` 
    | `BRUFIN_IMAGE` | `diamachi/brufin:latest` | Optional image override; the only value to change for updates |
    | `BRUFIN_BIND_ADDRESS` | `0.0.0.0` | Allow access from your LAN/VPN |
    | `BRUFIN_HTTP_PORT` | `8780` | Host port to open in the browser and app |
-   | `BRUFIN_ALLOW_FIRST_RUN_PAIRING` | `true` | Enable one-time fresh-server setup |
+   | `BRUFIN_ALLOW_FIRST_RUN_PAIRING` | `false` | Enable one-time fresh-server setup |
 
    If only a reverse proxy on the Docker host should reach BruFin, set `BRUFIN_BIND_ADDRESS` to `127.0.0.1` instead. Set `BRUFIN_HTTP_PORT` to another unused port if `8780` is already taken.
-4. Choose **Deploy the stack**. The API token is created automatically and saved with the SQLite database in the persistent `brufin-data` volume. There is no need to create or paste an API token in Portainer for normal first-time setup.
+4. Choose **Deploy the stack**. Open the BruFin container console and run `cat /data/api-token`.
 
-Open `http://<homelab-ip>:8780` (or your chosen host port) using the homelab's LAN/VPN address. At startup, select **Use my server with seamless sync**, then **Set up this server**. This claims the empty server once and connects the dashboard. BruFin opens Settings; choose **Show QR to pair a phone**. On Android, select **Use my server with seamless sync → Scan server QR**, scan the code, and choose **Use server data**. The QR code is short-lived, single-use, and does not contain the permanent API token.
+The server creates a private token in its data volume. Retrieve it in the container console or with `docker compose exec brufin cat /data/api-token`. Open BruFin over HTTPS or on a trusted private network. Choose **Use my server with seamless sync**, enter the token and select **Use server data** for a new client. Back up an existing client before replacing its records. Once connected, show the phone pairing QR in **Settings → Sync & data**.
 
-Automatic setup is intended for a private homelab LAN or VPN. Anyone who can reach an empty, unclaimed server could claim it first. Do not expose it publicly during setup. Set `BRUFIN_ALLOW_FIRST_RUN_PAIRING=false` to disable automatic claiming and use the manual token fallback.
+New Compose deployments require the token by default. Existing stacks with `BRUFIN_ALLOW_FIRST_RUN_PAIRING=true` keep their explicit choice. This optional setting lets the first visitor claim an empty server. Only enable it temporarily on a network you control. Keep your token private. It grants full read and write access to this single-user server. Use the final server URL directly because sync requests reject redirects.
 
 ## Connect another client
 

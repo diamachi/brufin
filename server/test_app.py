@@ -31,6 +31,17 @@ class SnapshotTest(unittest.TestCase):
             handler.do_POST()
             return reply.call_args.args[1:]
 
+    def test_private_state_and_disabled_setup(self):
+        handler = object.__new__(app.BruFinHandler)
+        handler.headers = {}
+        with patch.object(app, 'json_response') as reply, patch.object(app, 'ALLOW_FIRST_RUN_PAIRING', False):
+            handler.path = '/api/state'
+            handler.do_GET()
+            self.assertEqual(reply.call_args.args[1], 401)
+            handler.path = '/api/bootstrap/claim'
+            handler.do_POST()
+            self.assertEqual(reply.call_args.args[1], 403)
+
     def test_revisions_and_retries(self):
         status, state = self.post()
         self.assertEqual(status, 200)
