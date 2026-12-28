@@ -1,4 +1,4 @@
-import { exportDatabaseJSON } from '../utils/storage';
+import { exportDatabaseJSON } from '../utils/backups';
 import { browserDemoOnly } from '../utils/installMode';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -45,6 +45,10 @@ export function UpdateSettings({ update }: { update: WebUpdate }) {
 }
 
 const highlights: Record<string, string[]> = {
+  '0.9.2': [
+    'Use Save backup in Settings to keep a private JSON file. Weekly reminders appear when you have changes.',
+    'Find automatic local copies and restore options under Settings → Sync & data.',
+  ],
   '0.9.1': [
     'BruFin now lets you know when a web update is ready. Finish your edits and choose when to reload.',
     'Before reloading, BruFin checks your saved records and the new app files. Check for updates anytime in Settings → General.',

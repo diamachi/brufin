@@ -2,7 +2,7 @@
  * Application coordinator: owns finance state, navigation, imports, and persistence callbacks. Screens receive data and actions through props; storage and sync stay in the utility layer.
  */
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { getLocalDatabaseData } from './utils/localDatabase';
+import { getLocalDatabaseData, saveLocalDatabaseSections } from './utils/localDatabase';
 import { validateData } from './utils/validateData';
 import { Transaction, RecurringPayment, ViewTab } from './types';
 import {
@@ -17,7 +17,6 @@ import {
   loadPaymentMethods,
   loadExpenseCategories,
   loadIncomeCategories,
-  saveDatabaseSections,
   postRecurringPaymentToExpenses,
   getRecurringPaymentStatuses,
   clearAllData,
@@ -36,6 +35,8 @@ import {
   isDiagnosticsEnabled,
   setDiagnosticsEnabled,
 } from './utils/storage';
+import { BackupReminder } from './components/Backups';
+import { useBackups } from './hooks/useBackups';
 import { useWebUpdate } from './hooks/useWebUpdate';
 import { UpdateBanner, WhatsNew, UpdateCheck } from './components/WebUpdates';
 import { Navbar } from './components/Navbar';
@@ -100,6 +101,7 @@ export const App: React.FC = () => {
   });
   const update = useWebUpdate(hasOnboarded);
   const [isDemoMode, setIsDemoMode] = useState<boolean>(() => (browserDemoOnly ? true : isDemoModeActive()));
+  const backups = useBackups(hasOnboarded && !isDemoMode);
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [shouldStartTour, setShouldStartTour] = useState<boolean>(() => !browserDemoOnly && hasUserOnboarded() && !hasSeenGuidedTour());
   const [showTourOnNextLaunch, setShowTourOnNextLaunch] = useState<boolean>(() => !browserDemoOnly && !hasSeenGuidedTour());
@@ -448,9 +450,12 @@ export const App: React.FC = () => {
       const backup = data as Record<string, unknown>;
       if (backup.version !== 2) throw new Error('Unsupported backup version');
       const updates = validateData(backup);
+      const date = typeof backup.exportedAt === 'string' && Number.isFinite(Date.parse(backup.exportedAt)) ? new Date(backup.exportedAt).toLocaleString() : 'unknown date';
       const destination = serverSyncStatus.configured ? 'this device and your connected server' : 'this device';
-      if (!confirm(`Replace the included data on ${destination} with this backup? Export a backup of your current records first if you want to keep them.`)) return;
-      await saveDatabaseSections(updates);
+      if (!confirm(`Replace the included data on ${destination} with the backup from ${date}${updates.transactions ? ` (${updates.transactions.length} transactions)` : ''}? Keep a private file copy before replacing your records.`)) return;
+      await saveLocalDatabaseSections(updates, undefined, 'before-import');
+      setDemoModeActive(false);
+      setIsDemoMode(false);
       showToast('Database backup imported successfully!');
       setIsSettingsOpen(false);
     } catch (e) {
@@ -530,8 +535,8 @@ export const App: React.FC = () => {
 
   const handleClearDemoAndStartFresh = async () => {
     const prompt = serverSyncStatus.configured
-      ? 'Clear the demo records and start fresh on this device and the connected server? Other devices will sync the empty dataset.'
-      : 'Clear demo data and start fresh? This will delete all sample records and create a clean database for your personal use.';
+      ? 'Clear demo records and local recovery copies and start fresh on this device and the connected server? Other devices will sync the empty dataset.'
+      : 'Clear demo data and start fresh? This removes sample records and local recovery copies.';
     if (confirm(prompt)) {
       try { await clearAllData(); } catch (error) {
         console.error(error);
@@ -740,6 +745,8 @@ export const App: React.FC = () => {
 
         {hasOnboarded && !isQuickAddOpen && !isSettingsOpen && !isTourOpen && <UpdateBanner update={update} />}
 
+        {!toast && !isQuickAddOpen && !isSettingsOpen && !isTourOpen && <BackupReminder backups={backups} />}
+
         {/* Demo Mode Notice Banner */}
         {isDemoMode && (
           <div className="bg-gradient-to-r from-[#FDF4E7] via-[#FFF8F3] to-[#FDF4E7] dark:from-[var(--brufin-surface-alt)] dark:via-[#202328] dark:to-[var(--brufin-surface-alt)] border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] px-4 py-2 flex items-center justify-between gap-2.5 text-xs animate-fadeIn">
@@ -893,6 +900,7 @@ export const App: React.FC = () => {
 
       {isSettingsOpen && <React.Suspense fallback={null}><SettingsModal
         update={update}
+        backups={backups}
         isOpen={isSettingsOpen}
         onClose={() => { setIsSettingsOpen(false); setSettingsAnchor(undefined); }}
         initialAnchor={settingsAnchor}

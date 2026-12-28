@@ -12,6 +12,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(BackupDocumentPlugin.class);
         super.onCreate(savedInstanceState);
 
         // BruFin lets users opt into HTTP for a trusted private LAN/VPN server.

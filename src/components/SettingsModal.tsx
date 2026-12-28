@@ -8,7 +8,6 @@ import {
   Sun,
   Moon,
   Save,
-  Download,
   Upload,
   RotateCcw,
   Plus,
@@ -30,7 +29,7 @@ import {
 } from 'lucide-react';
 import { RecurringPayment, PaymentMethodItem } from '../types';
 import { formatINR } from '../utils/dateUtils';
-import { exportDatabaseJSON, exportTransactionsCSV, APP_SCALE_PRESETS } from '../utils/storage';
+import { exportTransactionsCSV, APP_SCALE_PRESETS } from '../utils/storage';
 import { DEFAULT_BASE_PAYMENT_MODES, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../utils/categories';
 import type { TransactionCategoryType } from '../utils/categories';
 import { CategoryIcon } from './CategoryIcon';
@@ -38,11 +37,14 @@ import { browserDemoOnly } from '../utils/installMode';
 import { ServerSyncPanel } from './ServerSyncPanel';
 import type { ServerSyncStatus } from '../utils/serverSync';
 import { useModalDialog } from '../hooks/useModalDialog';
+import { BackupPanel } from './Backups';
+import type { Backups } from '../hooks/useBackups';
 import { UpdateSettings } from './WebUpdates';
 import type { WebUpdate } from '../hooks/useWebUpdate';
 
 interface Props {
   update: WebUpdate;
+  backups: Backups;
   isOpen: boolean;
   onClose: () => void;
   initialAnchor?: string;
@@ -100,6 +102,7 @@ const SECTION_TABS: { id: SettingsSection; label: string }[] = [
 
 export const SettingsModal: React.FC<Props> = ({
   update,
+  backups,
   isOpen,
   onClose,
   initialAnchor,
@@ -440,6 +443,7 @@ export const SettingsModal: React.FC<Props> = ({
               </div>
 
               <UpdateSettings update={update} />
+              {!browserDemoOnly && !isDemoMode && <BackupPanel backups={backups} />}
 
               {/* Customization shortcuts */}
               <div id="settings-customize" className="scroll-mt-4 p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
@@ -1113,24 +1117,10 @@ export const SettingsModal: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* Backup & Export / Import */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
-                <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">
-                  Backup & Data Portability
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  All your financial data is stored 100% offline on this device.
-                </p>
-
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    onClick={exportDatabaseJSON}
-                    className="p-3 rounded-xl bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface-alt)] hover:bg-slate-100 dark:hover:bg-[var(--brufin-hover-dark)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] text-left transition-colors flex items-center space-x-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                  >
-                    <Download className="w-4 h-4 text-[var(--brufin-accent-ink)] shrink-0" />
-                    <span>Export JSON Backup</span>
-                  </button>
-
+              {!isDemoMode && <BackupPanel backups={backups} onRestore={onImportJSON} />}
+              <div className="space-y-3 rounded-2xl border border-[var(--brufin-line)] bg-[var(--brufin-surface)] p-4">
+                <h3 className="text-sm font-bold">Import and export</h3>
+                <div>
                   <button
                     onClick={exportTransactionsCSV}
                     className="p-3 rounded-xl bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface-alt)] hover:bg-slate-100 dark:hover:bg-[var(--brufin-hover-dark)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] text-left transition-colors flex items-center space-x-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
@@ -1174,8 +1164,8 @@ export const SettingsModal: React.FC<Props> = ({
                 <button
                   onClick={() => {
                     const prompt = serverSyncStatus.configured
-                      ? 'Permanently delete all financial data from this device and the connected server? Other connected devices will also lose this data after their next sync.'
-                      : 'Permanently delete all your personal financial data from this device? This will erase all transactions and records completely.';
+                      ? 'Permanently delete all financial data from this device and the connected server, including recovery copies on this device? Other connected devices will also lose this data after their next sync.'
+                      : 'Permanently delete all your personal financial data from this device? This also deletes local recovery copies. Exported files are unaffected.';
                     if (confirm(prompt)) {
                       onResetData();
                     }

@@ -1,4 +1,5 @@
-import { validateData } from './validateData';
+import { getTodayDateString } from './dateUtils';
+import { validateData, validateSnapshot } from './validateData';
 /**
  * Local persistence boundary: maintains an in-memory snapshot backed by IndexedDB. Writes are serialized so overlapping UI updates cannot reorder database commits.
  */
@@ -215,10 +216,89 @@ export async function verifyLocalDatabase(): Promise<void> {
   if (expected !== cachedData || hasPendingWrites()) throw new Error('Records changed during verification');
 }
 
-async function writeSectionsDirect(database: IDBDatabase, data: LocalDatabaseUpdates, previous?: LocalDatabaseData, metadata: Record<string, unknown> = {}) {
+// Device-only recovery points share the local metadata store. They never enter
+// the user's ledger, sync payload, or exported backup.
+const DAY_PREFIX = 'recovery:day:';
+const RECOVERY_OFF = 'recovery:disabled';
+const BEFORE_IMPORT = 'recovery:before-import';
+const dailyRange = () => IDBKeyRange.bound(DAY_PREFIX, DAY_PREFIX + '\uffff');
+export interface RecoveryPoint {
+  created: string;
+  data: LocalDatabaseData;
+}
+
+export async function recoveryHistory() {
+  if (browserDemoOnly || !databasePromise) throw new Error('Device storage is unavailable');
+  const tx = (await databasePromise).transaction(SYNC_STORE, 'readonly');
+  const store = tx.objectStore(SYNC_STORE);
+  const keys = store.getAllKeys(dailyRange());
+  const disabled = store.getKey(RECOVERY_OFF);
+  const previous = store.getKey(BEFORE_IMPORT);
+  await waitForTransaction(tx);
+  return {
+    enabled: !disabled.result,
+    days: keys.result.map(key => String(key).slice(DAY_PREFIX.length)).reverse(),
+    beforeImport: Boolean(previous.result),
+  };
+}
+
+export async function readRecoveryPoint(day: string): Promise<RecoveryPoint> {
+  const saved = await loadSyncMetadata<RecoveryPoint>(day === 'before-import' ? BEFORE_IMPORT : DAY_PREFIX + day);
+  if (!saved || !Number.isFinite(Date.parse(saved.created))) throw new Error('Copy unavailable');
+  validateSnapshot(saved.data);
+  return saved;
+}
+
+export async function setRecoveryEnabled(enabled: boolean) {
+  if (browserDemoOnly || !databasePromise) throw new Error('Device storage is unavailable');
+  const tx = (await databasePromise).transaction(SYNC_STORE, 'readwrite');
+  const store = tx.objectStore(SYNC_STORE);
+  if (enabled) store.delete(RECOVERY_OFF);
+  else {
+    store.put({ key: RECOVERY_OFF, value: true });
+    store.delete(dailyRange());
+    store.delete(BEFORE_IMPORT);
+  }
+  await waitForTransaction(tx);
+}
+
+// Keep the first non-empty state of each active day. An independent transaction
+// lets a full backup store fail without rolling back a successful finance edit.
+export async function saveDailyRecovery(): Promise<void> {
+  if (browserDemoOnly || !databasePromise) return;
+  const day = getTodayDateString();
+  const history = await recoveryHistory();
+  if (!history.enabled || history.days.includes(day)) return;
+  const database = await databasePromise;
+  const data = getLocalDatabaseData();
+  if (!database || JSON.stringify(data) === JSON.stringify(EMPTY_DATA)) return;
+  validateSnapshot(data);
   const tx = database.transaction([SECTION_STORE, TRANSACTIONS_STORE, SYNC_STORE], 'readwrite');
-  checkStoredData(tx, previous ?? EMPTY_DATA, Object.keys(data) as SectionName[],
+  const store = tx.objectStore(SYNC_STORE);
+  const disabled = store.getKey(RECOVERY_OFF);
+  const keys = store.getAllKeys(dailyRange());
+  checkStoredData(tx, data, Object.keys(EMPTY_DATA) as SectionName[], () => {
+    if (disabled.result || keys.result.includes(DAY_PREFIX + day)) return;
+    store.add({ key: DAY_PREFIX + day, value: { created: new Date().toISOString(), data } });
+    for (const old of keys.result.slice(0, -6)) store.delete(old);
+  });
+  await waitForTransaction(tx);
+}
+
+type RecoveryAction = 'erase' | 'before-import' | 'sample';
+
+async function writeSectionsDirect(database: IDBDatabase, data: LocalDatabaseUpdates, previous?: LocalDatabaseData, metadata: Record<string, unknown> = {}, recovery?: RecoveryAction) {
+  const tx = database.transaction([SECTION_STORE, TRANSACTIONS_STORE, SYNC_STORE], 'readwrite');
+  const store = tx.objectStore(SYNC_STORE);
+  const disabled = recovery === 'before-import' ? store.getKey(RECOVERY_OFF) : null;
+  checkStoredData(tx, previous ?? EMPTY_DATA, Object.keys(disabled ? EMPTY_DATA : data) as SectionName[],
     () => {
+      if (recovery === 'erase') {
+        store.delete(dailyRange());
+        store.delete(BEFORE_IMPORT);
+      } else if (disabled && !disabled.result && previous) {
+        store.put({ key: BEFORE_IMPORT, value: { created: new Date().toISOString(), data: previous } });
+      }
       queueWrites(tx, data, previous?.transactions ?? []);
       for (const [key, value] of Object.entries(metadata)) tx.objectStore(SYNC_STORE).put({ key, value });
     }, !previous);
@@ -317,7 +397,7 @@ export function getLocalDatabaseData(): LocalDatabaseData {
 }
 
 /** Queue section updates behind earlier writes, keeping the memory snapshot and persisted state in commit order. */
-export function saveLocalDatabaseSections(updates: LocalDatabaseUpdates, metadata?: Record<string, unknown>): Promise<void> {
+export function saveLocalDatabaseSections(updates: LocalDatabaseUpdates, metadata?: Record<string, unknown>, recovery?: RecoveryAction): Promise<void> {
   if (!isInitialized) return Promise.reject(new Error('Local database has not finished initializing.'));
   const expected = cachedData;
   const normalized = Object.fromEntries(
@@ -334,17 +414,17 @@ export function saveLocalDatabaseSections(updates: LocalDatabaseUpdates, metadat
     if (!browserDemoOnly) {
       if (!databasePromise) throw new Error('Database connection closed');
       const database = await databasePromise;
-      await writeSectionsDirect(database, normalized, cachedData, metadata);
+      await writeSectionsDirect(database, normalized, cachedData, metadata, recovery);
     }
     cachedData = { ...cachedData, ...normalized };
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event('brufin:data-changed'));
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('brufin:data-changed', { detail: recovery }));
   }).finally(() => { pendingWrites--; });
   writeQueue = operation.catch(() => undefined);
   return operation;
 }
 
-export function replaceLocalDatabaseData(data: LocalDatabaseData, metadata?: Record<string, unknown>): Promise<void> {
-  return saveLocalDatabaseSections(data, metadata);
+export function replaceLocalDatabaseData(data: LocalDatabaseData, metadata?: Record<string, unknown>, recovery?: RecoveryAction): Promise<void> {
+  return saveLocalDatabaseSections(data, metadata, recovery);
 }
 
 export async function loadSyncMetadata<T>(key: string): Promise<T | null> {

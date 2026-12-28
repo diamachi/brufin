@@ -23,7 +23,6 @@ import {
   replaceLocalDatabaseData,
   saveLocalDatabaseSections,
 } from './localDatabase';
-import type { LocalDatabaseUpdates } from './localDatabase';
 
 const STORAGE_KEYS = {
   IS_DEMO_MODE: 'brufin_is_demo_mode_v2',
@@ -45,11 +44,6 @@ export const APP_SCALE_PRESETS = [
 ];
 
 export { initializeLocalDatabase };
-
-/** Persist database sections through the storage boundary below so callers use the same validation and write path. */
-export function saveDatabaseSections(updates: LocalDatabaseUpdates): Promise<void> {
-  return saveLocalDatabaseSections(updates);
-}
 
 /** Read app scale from the current local database snapshot or stored preference, applying the fallback defined below. */
 export function loadAppScale(): number {
@@ -383,7 +377,7 @@ export async function loadDemoDataset() {
     paymentMethods: DEFAULT_BASE_PAYMENT_MODES,
     expenseCategories: EXPENSE_CATEGORIES.map((category) => category.name),
     incomeCategories: INCOME_CATEGORIES.map((category) => category.name),
-  });
+  }, undefined, 'sample');
   if (!browserDemoOnly) {
     setDemoModeActive(true);
     setUserOnboarded(true);
@@ -407,7 +401,7 @@ export async function clearAllData(): Promise<void> {
     monthlyTarget: DEFAULT_MONTHLY_TARGET,
     expenseCategories: EXPENSE_CATEGORIES.map((category) => category.name),
     incomeCategories: INCOME_CATEGORIES.map((category) => category.name),
-  });
+  }, undefined, 'erase');
   setDemoModeActive(false);
   setUserOnboarded(true);
 }
@@ -491,33 +485,6 @@ export function postRecurringPaymentToExpenses(
 
   const updated = [newTx, ...existingTransactions];
   return updated;
-}
-
-export function exportDatabaseJSON(): void {
-  const data = {
-    appName: 'BruFin',
-    version: 2,
-    exportedAt: new Date().toISOString(),
-    transactions: loadTransactions(),
-    creditCards: loadCreditCards(),
-    recurringPayments: loadRecurringPayments(),
-    monthlyTarget: loadMonthlyTarget(),
-    investments: loadInvestments(),
-    loans: loadLoans(),
-    bankAccounts: loadBankAccounts(),
-    monthlyBalances: loadMonthlyBalances(),
-    paymentMethods: loadPaymentMethods(),
-    expenseCategories: loadExpenseCategories(),
-    incomeCategories: loadIncomeCategories(),
-  };
-
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `brufin_backup_${getTodayDateString()}.json`;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export function exportTransactionsCSV(): void {

@@ -1,8 +1,9 @@
 {
   "name": "brufin",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Local-first personal finance tracker",
   "scripts": {
+    "release:prepare": "node scripts/prepare-release.mjs",
     "dev": "vite",
     "build": "vite build",
     "test": "vitest run",
