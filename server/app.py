@@ -615,7 +615,7 @@ class BruFinHandler(BaseHTTPRequestHandler):
 
     def serve_ui(self, path: str, head_only: bool = False) -> None:
         """Keep the sync console separate from the optional finance dashboard."""
-        if path == "/server" or (MODE == "server" and path in {"/", "/index.html"}):
+        if path == "/server":
             self.send_response(302)
             self.send_header("Location", "/server/")
             self.send_header("Cache-Control", "no-store")
@@ -625,21 +625,7 @@ class BruFinHandler(BaseHTTPRequestHandler):
         if path.startswith("/server/"):
             self.serve_web(path[len("/server/"):], head_only, CONSOLE_DIR, fallback=False)
             return
-        if MODE == "server":
-            # An older dashboard PWA may still have a registered service worker on this origin.
-            # Retire only that registration, leaving all on-device finance data untouched.
-            if path == "/sw.js":
-                body = b"self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', event => event.waitUntil(self.registration.unregister()));"
-                self.send_response(200)
-                self.send_header("Content-Type", "application/javascript; charset=utf-8")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                if not head_only:
-                    self.wfile.write(body)
-                return
-            self.send_error(404)
-            return
+        # Keep the finance dashboard available in either mode.
         self.serve_web(path, head_only, WEB_DIR)
 
     def serve_web(self, request_path: str, head_only: bool = False, root: Path | None = None, fallback: bool = True) -> None:
