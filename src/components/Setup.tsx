@@ -43,7 +43,7 @@ export function Setup({step, move, budget, saveBudget, methods, manage, expense,
       }}>
         <label>Monthly budget (₹)<input className="bf-input w-full" type="number" min=".01" step=".01" inputMode="decimal" required value={amount} onChange={e => change(e.target.value)}/></label>
         {error && <p role="alert">{error}</p>}
-        <button disabled={busy} className="bf-btn">Continue</button>
+        <button disabled={busy} className="bf-btn bf-main">Continue</button>
         <button disabled={busy} type="button" className="px-4" onClick={() => move('payments')}>Skip</button>
       </form> : step === 'payments' ? <>
         <p className="text-sm">Pick a card by nickname under Payment &amp; cards. See purchases in Cards and manage cards in Settings → Credit cards.</p>
@@ -53,7 +53,7 @@ export function Setup({step, move, budget, saveBudget, methods, manage, expense,
         <div className="bf-options"><button onClick={() => edit(true)}>Add credit card</button><button onClick={manage}>Manage methods</button></div>
         <button className="bf-btn" onClick={() => move('ready')}>{cards.creditCards.length ? 'Continue' : 'Skip'}</button>
       </> : <div className="grid gap-2">
-        <button className="bf-btn" onClick={() => { move(''); expense(); }}>Add first expense</button>
+        <button className="bf-btn bf-main" onClick={() => { move(''); expense(); }}>Add first expense</button>
         <button onClick={() => move('')}>Go to dashboard</button>
         <button onClick={() => { move(''); tour(); }}>Take a tour</button>
       </div>}

@@ -53,9 +53,9 @@ try {
   await card('Travel');
   await shot('after-payments');
   await button('Continue').click();
-  await button('Add first expense').click();
+  await page.locator('[aria-labelledby=setup-heading]').getByText('Add first expense').click();
   await page.locator('#quick-add-amount').fill('450');
-  await button('Everyday').first().click();
+  await page.locator('[aria-label="Frequent payments"] button').filter({hasText:'Everyday'}).click();
   await shot('after-expense');
   await page.locator('button[type=submit]:visible').first().click();
   await button('Cards').click();
@@ -67,6 +67,7 @@ try {
   await page.setViewportSize({width:320,height:720});
   await page.locator('[data-tour=quick-add]:visible').first().click();
   await page.locator('#quick-add-amount').fill('451');
+  await page.locator('#quick-add-payment-label').click();
   await card('Inline');
   assert.equal(await page.locator('#quick-add-amount').inputValue(),'451');
   await page.locator('#another').click();

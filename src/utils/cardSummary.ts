@@ -6,6 +6,13 @@ function calendarDay(year: number, month: number, day: number) {
   return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
 }
 
+export function paymentDue(statement: string, day?: number) {
+  if (!day) return undefined;
+  const [year,month] = statement.split('-').map(Number);
+  const candidate = calendarDay(year,month-1,day);
+  return candidate > statement ? candidate : calendarDay(year,month,day);
+}
+
 // The last closed statement is distinct from purchases in the open cycle.
 export function cardSummary(cards: CreditCard[], rows: Transaction[], plans: Plan[], today: string) {
   const [year, month] = today.split('-').map(Number);
@@ -21,8 +28,7 @@ export function cardSummary(cards: CreditCard[], rows: Transaction[], plans: Pla
     const index = calendarDay(year, month-1, card.statementDay) <= today ? month-1 : month-2;
     const statement = calendarDay(year,index,card.statementDay);
     const prior = calendarDay(year,index-1,card.statementDay);
-    const due = card.dueDay && calendarDay(year,index,card.dueDay);
-    const dueDate = due && due <= statement ? calendarDay(year,index+1,card.dueDay!) : due;
+    const dueDate = paymentDue(statement,card.dueDay);
     let billed = 0, unbilled = 0;
     for (const row of byId.get(card.id) ?? []) {
       if (row.date > statement) unbilled += row.amount;

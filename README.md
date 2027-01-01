@@ -50,7 +50,7 @@ BruFin stores financial records in IndexedDB (`brufin-local`) on your device. Di
 
 ## Get BruFin
 
-The current source version is **v0.9.7** (`versionCode` 25).
+The current source version is **v0.9.8** (`versionCode` 26).
 
 | Platform | How to get it |
 | --- | --- |
@@ -223,7 +223,7 @@ GitHub Actions checks the project and builds a debug APK on pushes and pull requ
 
 Use `npm run release:prepare -- X.Y.Z` with a higher version to update package metadata, Android version and build number, and website version together. Add the matching release notes and in-app highlights. Run `npm test` before tagging. The release test checks for mismatches, including the GitHub release tag.
 
-Pushing a version tag such as `v0.9.7` runs the release workflow, which builds and publishes a release-signed APK when GitHub Actions is available. To build locally instead, set the four `BRUFIN_RELEASE_*` variables from your private `android/signing/local.env`, then run `./gradlew --no-daemon assembleRelease` from `android/`. The signed APK is written to `android/app/build/outputs/apk/release/app-release.apk`; upload it to the GitHub release page with the matching release notes.
+Pushing a version tag such as `v0.9.8` runs the release workflow, which builds and publishes a release-signed APK when GitHub Actions is available. To build locally instead, set the four `BRUFIN_RELEASE_*` variables from your private `android/signing/local.env`, then run `./gradlew --no-daemon assembleRelease` from `android/`. The signed APK is written to `android/app/build/outputs/apk/release/app-release.apk`; upload it to the GitHub release page with the matching release notes.
 
 For the Actions workflow, configure these repository secrets under **Settings → Secrets and variables → Actions**:
 

@@ -1,5 +1,5 @@
 import { getTodayDateString } from '../utils/dateUtils';
-import { cardSummary } from '../utils/cardSummary';
+import { cardSummary, paymentDue } from '../utils/cardSummary';
 import { EmptyArt } from './EmptyArt';
 import { Privacy } from './Privacy';
 /**
@@ -183,7 +183,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
               <CardFace card={activeCard} onEdit={() => handleOpenEdit(activeCard)} onDelete={() => handleDeleteCard(activeCard)} />
             </div>
             {!activeCard.archived && <button className="bf-btn w-full" onClick={() => addExpense(activeCard.name)}>Add expense · {activeCard.shortName}</button>}
-            <PayBill key={activeCard.id+activeCard.cycleEnd} plans={plans} cardId={activeCard.id} statement={activeCard.cycleEnd} spent={activeCard.spent}/>
+            <PayBill due={paymentDue(activeCard.cycleEnd, activeCard.dueDay)} key={activeCard.id+activeCard.cycleEnd} plans={plans} cardId={activeCard.id} statement={activeCard.cycleEnd} spent={activeCard.spent}/>
           </section>
         )
       )}

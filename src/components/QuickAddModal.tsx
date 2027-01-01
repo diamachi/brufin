@@ -66,7 +66,8 @@ export const QuickAddModal: React.FC<Props> = ({
   const [isCreatingPaymentMethod, setIsCreatingPaymentMethod] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
   const [addingCard, setAddingCard] = useState(false);
-  const dialogRef = useModalDialog<HTMLDivElement>(isOpen && !addingCard, onClose, { initialFocusRef: amountRef });
+  const close = () => { if (!saving) onClose(); };
+  const dialogRef = useModalDialog<HTMLDivElement>(isOpen && !addingCard, close, { initialFocusRef: amountRef });
 
   const active = useMemo(() => creditCards.filter(c => !c.archived), [creditCards]);
   const paymentModes = useMemo(() => getPaymentModes(active, paymentMethods), [active, paymentMethods]);
@@ -127,6 +128,8 @@ export const QuickAddModal: React.FC<Props> = ({
     showCalculator(false);
     if (initialData) {
       setError('');
+      setCustomPaymentMode('');
+      setCustomCategory('');
       setType(initialData.type);
       setCategory(initialData.category);
       setDescription(initialData.description || '');
@@ -228,6 +231,7 @@ export const QuickAddModal: React.FC<Props> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
+    setError('');
     const numAmount = calculateAmount(amount);
     if (!amount || !Number.isFinite(numAmount) || numAmount <= 0) {
       setError('Enter a positive amount or a complete calculation.');
@@ -262,7 +266,9 @@ export const QuickAddModal: React.FC<Props> = ({
         setError('Could not save your entry. Check device storage and try again.');
         return;
       }
-      if (preferences.getItem('bf.vibrate') === 'true') navigator.vibrate?.(18);
+      try {
+        if (preferences.getItem('bf.vibrate') === 'true') navigator.vibrate?.(18);
+      } catch { /* A device preference must never prevent a committed entry from closing. */ }
       if (again) {
         setAmount(''); setCategory(''); setCustomCategory(''); setDescription(''); setRemarks(''); setError('');
         showCalculator(false);
@@ -286,7 +292,7 @@ export const QuickAddModal: React.FC<Props> = ({
     }} />;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 transition-all animate-fadeIn" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 transition-all animate-fadeIn" onClick={close}>
       <div
         ref={dialogRef}
         role="dialog"
@@ -306,7 +312,7 @@ export const QuickAddModal: React.FC<Props> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label="Close transaction form"
             className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-[var(--brufin-hover-dark)] text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer"
           >
@@ -357,6 +363,7 @@ export const QuickAddModal: React.FC<Props> = ({
           </div>
 
           {initialData && !copying && <button type="button" className="bf-btn" onClick={() => {
+            if (!paymentModes.some(m => m.name === paymentMode)) setPaymentMode(paymentModes[0]?.name || 'Other');
             setCopying(true); setDate(getTodayDateString()); setError('');
           }}>Copy as new entry</button>}
           {copying && <p className="text-xs">New copy dated today. The original will stay unchanged.</p>}

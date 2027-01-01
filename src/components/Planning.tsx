@@ -44,12 +44,13 @@ function usePlans(plans: Plan[]) {
 
 export function PayBill({
   cardId,
-  statement,
+  statement, due,
   spent,
   plans,
 }: {
   cardId: string;
   statement: string;
+  due?: string;
   spent: number;
   plans: Plan[];
 }) {
@@ -60,7 +61,7 @@ export function PayBill({
   return <div className="flex items-center justify-end gap-2">
     <span role="status" className="text-xs">{message.startsWith('Could') ? message : ''}</span>
     <button className="bf-btn bill-paid" disabled={busy || remaining <= 0}
-      onClick={() => change({ kind: 'bill', id, statement, cardId, due: existing?.due ?? statement, paid: spent })}>
+      onClick={() => change({ kind: 'bill', id, statement, cardId, due: existing?.due ?? due ?? statement, paid: spent })}>
       {remaining <= 0 ? (spent > 0 ? '✓ Bill paid' : 'Nothing to pay') : 'Paid the bill'}
     </button>
   </div>;

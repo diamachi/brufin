@@ -54,7 +54,7 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
     const stmtDayNum = parseInt(formStatementDay) || 20;
     const last4Clean = formLast4.trim().replace(/\D/g, '').slice(-4) || '0000';
 
-    if (!shortNameClean) return;
+    if (!shortNameClean) return setError('Enter a nickname.');
     if (cardForPayment(creditCards.filter(c => c.id !== editingCard?.id), shortNameClean)) {
       setError('Choose a different nickname. This one belongs to another card or its history.');
       return;
@@ -213,7 +213,7 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
             {editingCard && (
               <button
                 type="button"
-                onClick={async () => {
+                disabled={busy} onClick={async () => {
                   if (await removeCard(editingCard, { plans, creditCards, onUpdateCreditCards })) onClose();
                 }}
                 className="text-rose-700 dark:text-rose-300 hover:underline text-xs flex items-center gap-1"

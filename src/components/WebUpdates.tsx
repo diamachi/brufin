@@ -45,6 +45,11 @@ export function UpdateSettings({ update }: { update: WebUpdate }) {
 }
 
 const highlights: Record<string, string[]> = {
+  '0.9.8': [
+    'Pick a saved card or add one while logging an expense. Save several purchases in a row with Save & add another.',
+    'See your daily allowance and upcoming bills. Search Settings to customize the dashboard and hide amounts.',
+    'Archive old cards and review payment due dates. With recovery enabled, find a copy before your last transaction deletion in Settings → Data.',
+  ],
   '0.9.7': [
     'Records now stay on this device. Use Save backup in Settings to move a copy to another phone.',
     'With local copies enabled, find your previous ledger under Settings → Data → Recovery history after an update.',
