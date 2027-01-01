@@ -61,7 +61,7 @@ const STEPS: TourStep[] = [
   {
     id: 'settings',
     title: 'Make BruFin yours',
-    body: 'Use Settings → Credit cards to add a card. It appears under Payment & cards when you enter an expense. Settings also holds your budget, categories, bills and backups.',
+    body: 'Add cards in Settings → Credit cards. They become selectable in Add expense → Payment & cards, so you can record which card paid. Settings also holds your budget, categories, bills and backups.',
     targets: ['[data-tour="settings"]'],
     icon: Settings,
   },

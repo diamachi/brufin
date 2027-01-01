@@ -41,7 +41,7 @@ import type { Backups } from '../hooks/useBackups';
 import { UpdateSettings } from './WebUpdates';
 import type { WebUpdate } from '../hooks/useWebUpdate';
 
-import { CardEditor, type CardActions } from './CardEditor';
+import { CardEditor, removeCard, type CardActions } from './CardEditor';
 
 interface Props extends CardActions {
   update: WebUpdate;
@@ -868,29 +868,46 @@ export const SettingsModal: React.FC<Props> = ({
 
           {activeSection === 'cards' && (
             <section className="bf-panel space-y-3">
-              <h3 className="font-bold">Credit cards</h3>
-              <p className="text-sm text-slate-600 dark:text-[var(--brufin-muted-on-dark)]">
-                When adding an expense, open <strong>Payment & cards → Credit cards</strong> and choose the card by nickname.
-              </p>
+              <div>
+                <h3 className="font-bold">Credit cards</h3>
+                <p className="mt-1 text-sm text-slate-600 dark:text-[var(--brufin-muted-on-dark)]">
+                  Cards you save here become selectable in <strong>Add expense → Payment &amp; cards</strong>. Choosing one records the expense against that card.
+                </p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Remove a card to take it out of future expense options. Past expenses remain in your history.
+                </p>
+              </div>
               <button type="button" className="bf-btn flex min-h-11 w-full items-center justify-center gap-2"
                 onClick={() => setEditor('new')}>
                 <Plus size={16} /> Add credit card
               </button>
-              <ul className="divide-y divide-[var(--brufin-line)]">
+              {creditCards.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)]/60 px-4 py-5 text-center">
+                  <CreditCard className="mx-auto h-6 w-6 text-[var(--brufin-accent-ink)]" />
+                  <p className="mt-2 text-sm font-semibold">No credit cards added yet</p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Add a card here, then select it while recording an expense.</p>
+                </div>
+              ) : <ul className="divide-y divide-[var(--brufin-line)]">
                 {creditCards.map(card => (
-                  <li key={card.id}>
+                  <li key={card.id} className="flex min-h-14 items-center gap-3 py-2">
+                    <CreditCard size={19} className="shrink-0 text-[var(--brufin-accent-ink)]" />
+                    <div className="min-w-0 flex-1 break-words">
+                      <strong className="block text-sm">{card.shortName}</strong>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">{card.bank} · •••• {card.last4}</span>
+                    </div>
                     <button type="button" onClick={() => setEditor(card)}
-                      className="flex min-h-11 w-full items-center gap-3 py-3 text-left">
-                      <CreditCard size={19} className="shrink-0 text-[var(--brufin-accent-ink)]" />
-                      <span className="min-w-0 flex-1 break-words">
-                        <strong className="block text-sm">{card.shortName}</strong>
-                        <span className="text-xs text-slate-500 dark:text-slate-400">{card.bank} · •••• {card.last4}</span>
-                      </span>
-                      <span className="text-xs font-semibold text-[var(--brufin-accent-ink)]">Edit</span>
+                      aria-label={`Edit ${card.shortName}`} className="min-h-11 rounded-lg px-2 text-xs font-semibold text-[var(--brufin-accent-ink)] hover:bg-[var(--brufin-surface-alt)]">
+                      Edit
+                    </button>
+                    <button type="button"
+                      onClick={() => void removeCard(card, { plans, creditCards, onUpdateCreditCards })}
+                      aria-label={`Remove ${card.shortName}`}
+                      className="grid min-h-11 min-w-11 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30 dark:hover:text-rose-300">
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </li>
                 ))}
-              </ul>
+              </ul>}
             </section>
           )}
 

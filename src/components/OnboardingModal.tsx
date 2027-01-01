@@ -64,10 +64,11 @@ export const OnboardingModal: React.FC<Props> = ({
         <aside className="flex items-start gap-3 rounded-2xl bg-[var(--brufin-surface-alt)] p-3 text-sm leading-relaxed">
           <CreditCard aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[var(--brufin-accent-ink)]" />
           <div>
-            <h3 className="font-bold">Pay by credit card?</h3>
+            <h3 className="font-bold">Track credit card spending?</h3>
             <p className="mt-1 text-slate-600 dark:text-slate-300">
-              Add a card in <strong>Settings → Credit cards</strong>. When you enter an expense,
-              open <strong>Payment &amp; cards</strong> to choose it by nickname or add one on the spot.
+              Add cards in <strong>Settings → Credit cards</strong>. They’ll then appear in
+              <strong> Add expense → Payment &amp; cards</strong>, where you choose the card used for that expense.
+              You can also add a card from the expense form.
             </p>
           </div>
         </aside>
