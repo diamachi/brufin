@@ -48,54 +48,54 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
     setBusy(true);
     setError('');
     try {
-    const shortNameClean = formShortName.trim();
-    const bankClean = formBank.trim() || 'Bank';
-    const limitNum = Number(formLimit);
-    const stmtDayNum = parseInt(formStatementDay) || 20;
-    const last4Clean = formLast4.trim().replace(/\D/g, '').slice(-4) || '0000';
+      const shortNameClean = formShortName.trim();
+      const bankClean = formBank.trim() || 'Bank';
+      const limitNum = Number(formLimit);
+      const stmtDayNum = parseInt(formStatementDay) || 20;
+      const last4Clean = formLast4.trim().replace(/\D/g, '').slice(-4) || '0000';
 
-    if (!shortNameClean) return setError('Enter a nickname.');
-    if (cardForPayment(creditCards.filter(c => c.id !== editingCard?.id), shortNameClean)) {
-      setError('Choose a different nickname. This one belongs to another card or its history.');
-      return;
-    }
+      if (!shortNameClean) return setError('Enter a nickname.');
+      if (cardForPayment(creditCards.filter(c => c.id !== editingCard?.id), shortNameClean)) {
+        setError('Choose a different nickname. This one belongs to another card or its history.');
+        return;
+      }
 
-    if (editingCard) {
-      if (stmtDayNum !== editingCard.statementDay && plans.some(p => p.kind === 'bill' && p.cardId === editingCard.id)
-          && !await decide('Changing the statement day changes cycle dates. Previously recorded payments stay under their original dates in Plan.', 'Change day')) return;
-      const updated = creditCards.map((c) =>
-        c.id === editingCard.id
-          ? {
-              ...c,
-              previousNames: c.shortName === shortNameClean ? c.previousNames
-                : [...new Set([...(c.previousNames ?? []), c.shortName])],
-              name: `Credit Card - ${shortNameClean}`,
-              shortName: shortNameClean,
-              bank: bankClean,
-              last4: last4Clean,
-              limit: limitNum,
-              statementDay: stmtDayNum, dueDay: due ? Number(due) : undefined,
-              cardTone,
-            }
-          : c
-      );
-      if (!(await onUpdateCreditCards(updated))) return setError('Could not save this card. Check storage and retry.');
-    } else {
-      const newCard: CreditCard = {
-        id: `card_${Date.now()}`,
-        name: `Credit Card - ${shortNameClean}`,
-        shortName: shortNameClean,
-        bank: bankClean,
-        last4: last4Clean,
-        limit: limitNum,
-        statementDay: stmtDayNum, dueDay: due ? Number(due) : undefined,
-        cardTone,
-      };
-      const updated = [...creditCards, newCard];
-      if (!(await onUpdateCreditCards(updated))) return setError('Could not save this card. Check storage and retry.');
-      onAdded?.(newCard);
-    }
-    onClose();
+      if (editingCard) {
+        if (stmtDayNum !== editingCard.statementDay && plans.some(p => p.kind === 'bill' && p.cardId === editingCard.id)
+            && !await decide('Changing the statement day changes cycle dates. Previously recorded payments stay under their original dates in Plan.', 'Change day')) return;
+        const updated = creditCards.map((c) =>
+          c.id === editingCard.id
+            ? {
+                ...c,
+                previousNames: c.shortName === shortNameClean ? c.previousNames
+                  : [...new Set([...(c.previousNames ?? []), c.shortName])],
+                name: `Credit Card - ${shortNameClean}`,
+                shortName: shortNameClean,
+                bank: bankClean,
+                last4: last4Clean,
+                limit: limitNum,
+                statementDay: stmtDayNum, dueDay: due ? Number(due) : undefined,
+                cardTone,
+              }
+            : c
+        );
+        if (!(await onUpdateCreditCards(updated))) return setError('Could not save this card. Check storage and retry.');
+      } else {
+        const newCard: CreditCard = {
+          id: `card_${Date.now()}`,
+          name: `Credit Card - ${shortNameClean}`,
+          shortName: shortNameClean,
+          bank: bankClean,
+          last4: last4Clean,
+          limit: limitNum,
+          statementDay: stmtDayNum, dueDay: due ? Number(due) : undefined,
+          cardTone,
+        };
+        const updated = [...creditCards, newCard];
+        if (!(await onUpdateCreditCards(updated))) return setError('Could not save this card. Check storage and retry.');
+        onAdded?.(newCard);
+      }
+      onClose();
     } finally { setBusy(false); }
   };
 

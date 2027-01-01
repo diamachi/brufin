@@ -140,7 +140,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
       {/* 1. Header Overview Bar */}
       <header className="flex items-center justify-between gap-3">
         <div><h2 className="font-bold">Credit cards</h2><p className="text-xs">{formatINR(totalSpentAcrossAll)} spent across cards this cycle</p></div>
-        <button className="bf-btn flex items-center gap-1" onClick={handleOpenAdd}><Plus size={15}/>Add credit card</button>
+        {creditCards.length > 0 && <button className="bf-btn flex items-center gap-1" onClick={handleOpenAdd}><Plus size={15}/>Add credit card</button>}
       </header>
 
       {summary.length > 0 && <section className="bf-panel bf-numbers space-y-2">
@@ -211,6 +211,8 @@ const CreditCardsViewComponent: React.FC<Props> = ({
                 return (
                   <div
                     key={t.id}
+                    role="button" tabIndex={0}
+                    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onEditTransaction(t); } }}
                     onClick={() => onEditTransaction(t)}
                     className="flex cursor-pointer items-start justify-between gap-3 py-3 transition-colors hover:bg-slate-50 dark:hover:bg-[var(--brufin-hover-dark)]/30 sm:items-center"
                   >
@@ -230,7 +232,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
                         </p>
                       </div>
                     </div>
-                    <span className="shrink-0 whitespace-nowrap text-xs font-black text-rose-600 dark:text-rose-400">
+                    <span className="bf-numbers max-w-[45%] text-right text-sm font-black text-rose-600 dark:text-rose-400">
                       -{formatINR(t.amount)}
                     </span>
                   </div>

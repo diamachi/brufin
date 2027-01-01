@@ -49,8 +49,8 @@ export function CardFace({ card, onEdit, onDelete }: Props) {
         </div>
         <div className="flex shrink-0 items-center">
           <span className="mr-2 hidden font-semibold sm:inline">Statement day {card.statementDay}</span>
-          <button title="Edit card" onClick={onEdit} className="grid h-10 w-10 place-items-center rounded-xl hover:bg-[var(--brufin-surface-alt)]"><Edit2 size={16} /></button>
-          <button title="Remove card" onClick={onDelete} className="grid h-10 w-10 place-items-center rounded-xl hover:bg-[var(--brufin-surface-alt)]"><Trash2 size={16} /></button>
+          <button title="Edit card" onClick={onEdit} className="grid h-11 w-11 place-items-center rounded-xl hover:bg-[var(--brufin-surface-alt)]"><Edit2 size={16} /></button>
+          <button title="Remove card" onClick={onDelete} className="grid h-11 w-11 place-items-center rounded-xl hover:bg-[var(--brufin-surface-alt)]"><Trash2 size={16} /></button>
         </div>
       </div>
       <div className="space-y-1">

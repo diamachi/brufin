@@ -97,7 +97,8 @@ export const App: React.FC = () => {
   const [step, setStep] = useState<ReturnType<typeof setupStep>>(() => hasOnboarded && !browserDemoOnly && !isDemoModeActive() ? setupStep() : '');
   const [firstSession] = useState(!hasOnboarded || !!step);
   function move(next: ReturnType<typeof setupStep>) {
-    preferences.setItem('bf.setup', next);
+    try { preferences.setItem('bf.setup', next); }
+    catch { showToast('Setup progress could not be remembered on this device.'); }
     setStep(next);
   }
   const update = useWebUpdate(hasOnboarded && !step);
@@ -144,7 +145,11 @@ export const App: React.FC = () => {
   } = useFinanceData(showToast);
 
   const [period, setPeriod] = useState<Period | null>(null);
-  const [hidden, mask] = useState(() => preferences.getItem('bf.private') === 'true');
+  const [hidden, mask] = useState(() => {
+    const initial = preferences.getItem('bf.private') === 'true';
+    document.documentElement.toggleAttribute('data-private', initial);
+    return initial;
+  });
   React.useLayoutEffect(() => {
     document.documentElement.toggleAttribute('data-private', hidden);
   }, [hidden]);
@@ -802,7 +807,7 @@ export const App: React.FC = () => {
           {activeTab === 'dashboard' && (
             <DashboardView add={handleOpenQuickAdd} recurring={recurringPayments} plans={plans}
               viewMonth={month => { setPeriod(null); setSelectedMonth(month); goExpenses(); }} onEditTransaction={handleEditTransaction}
-              key={String(isSettingsOpen)} transactions={transactions}
+              transactions={transactions}
               monthlyTarget={monthlyTarget}
               creditCards={creditCards}
               monthlyBalances={monthlyBalances}
@@ -1007,7 +1012,7 @@ export const App: React.FC = () => {
       {step && !isSettingsOpen && <Setup step={step} move={move} budget={monthlyTarget}
         saveBudget={handleUpdateTarget} methods={paymentMethods} creditCards={creditCards}
         plans={plans} onUpdateCreditCards={handleUpdateCreditCards} expense={handleOpenQuickAdd}
-        manage={() => { setSettingsAnchor('payment'); setIsSettingsOpen(true); }} tour={handleStartTour} />}
+        manage={() => { setSettingsAnchor('setup-payment'); setIsSettingsOpen(true); }} tour={handleStartTour} />}
       {isTourOpen && <React.Suspense fallback={null}><GuidedTour
         isOpen={isTourOpen}
         isDemoMode={isDemoMode}

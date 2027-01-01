@@ -63,7 +63,9 @@ const ExpenseRow = React.memo(function ExpenseRow({
       className="flex items-start justify-between gap-3 rounded-2xl border border-[var(--brufin-line)]/70 bg-white p-3 shadow-xs transition-all hover:border-[var(--brufin-accent-border)]/50 active:scale-[0.99] cursor-pointer dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface)] sm:items-center"
     >
       {/* Left: Category Icon with subtle color tint + Clean Title & Meta */}
-      <div className="flex items-center space-x-3 min-w-0 flex-1">
+      <div role="button" tabIndex={0} aria-label={'Edit ' + (t.description || t.category)}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onEditTransaction(t); } }}
+        className="flex items-center space-x-3 min-w-0 flex-1">
         <div
           className="category-chip w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border border-black/5 dark:border-white/5"
           style={{ '--cat-color': categoryColor } as React.CSSProperties}
@@ -81,8 +83,8 @@ const ExpenseRow = React.memo(function ExpenseRow({
       </div>
 
       {/* Right: Bold Amount + Minimal Delete Action */}
-      <div className="flex items-center space-x-2.5 shrink-0">
-        <span className="text-xs sm:text-sm font-black text-[var(--brufin-accent-ink)]">
+      <div className="bf-numbers flex items-center space-x-1 max-w-[56%] text-right">
+        <span className="text-sm font-black text-[var(--brufin-accent-ink)]">
           -{formatINR(t.amount)}
         </span>
         <button

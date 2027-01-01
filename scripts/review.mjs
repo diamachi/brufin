@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 await mkdir('review', { recursive: true });
 const browser = await chromium.launch();
 const viewport = { width: 390, height: 844 };
-const context = await browser.newContext({ viewport, reducedMotion: 'reduce', recordVideo: { dir: 'review', size: viewport } });
+const context = await browser.newContext({ serviceWorkers:'block', viewport, reducedMotion: 'reduce', recordVideo: { dir: 'review', size: viewport } });
 const page = await context.newPage();
 page.setDefaultTimeout(8000);
 page.on('pageerror', error => console.error(error.message));
@@ -21,12 +21,29 @@ async function openSettings(prefix) {
   await button('Close settings').click();
 }
 async function card(name) {
-  await button('Add credit card').first().click();
+  await page.locator('[role=dialog]:visible').getByRole('button',{name:'Add credit card',exact:true}).first().click();
   await page.locator('#formShortName').fill(name);
   await page.locator('#formLimit').fill('10000');
   await page.locator('#formStatementDay').fill('31');
   await button('Save Card').click();
   await page.locator('#formShortName').waitFor({state:'hidden'});
+}
+async function ledger() {
+  return page.evaluate(async () => {
+    const db = await new Promise((resolve,reject) => {
+      const request = indexedDB.open('brufin-local');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const tx = db.transaction(['sections','transactions']);
+      return await Promise.all(['sections','transactions'].map(name => new Promise((resolve,reject) => {
+        const request = tx.objectStore(name).getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      })));
+    } finally { db.close(); }
+  });
 }
 try {
   await page.addInitScript(() => {
@@ -42,6 +59,19 @@ try {
   await page.locator('[data-tour=quick-add]:visible').first().click();
   await page.locator('#quick-add-amount').fill('450');
   await shot('before-expense');
+  await page.locator('#quick-add-description').fill('Upgrade fixture');
+  await page.locator('button[type=submit]:visible').first().click();
+  await page.locator('#quick-add-amount').waitFor({state:'hidden'});
+  const baseline = await ledger();
+  assert.equal(baseline[1].length,1);
+  // Serve the new build on the same origin to exercise the real baseline IndexedDB.
+  await page.route('http://127.0.0.1:8100/**', route => route.continue({
+    url: route.request().url().replace(':8100/',':8101/')
+  }));
+  await page.reload();
+  await page.locator('[data-tour=settings]').first().waitFor({state:'attached'});
+  assert.deepEqual(await ledger(),baseline);
+  console.log('Baseline upgrade preserved all sections and transactions');
   await page.goto('http://127.0.0.1:8101');
   await page.locator('#onboarding-title').waitFor();
   await shot('after-welcome');
@@ -60,9 +90,14 @@ try {
   await page.locator('button[type=submit]:visible').first().click();
   await button('Cards').click();
   await page.getByText(/Everyday Expenses/).waitFor();
+  const [,saved] = await ledger();
+  assert.equal(saved.length,1);
+  assert.equal(saved[0].paymentMode,'Credit Card - Everyday');
+  assert.equal(saved[0].amount,450);
   await shot('after-cycle');
   await button('Undo').click();
   await page.getByText('Entry removed').waitFor();
+  assert.equal((await ledger())[1].length,0);
   await openSettings('after');
   await page.setViewportSize({width:320,height:720});
   await page.locator('[data-tour=quick-add]:visible').first().click();
@@ -73,6 +108,29 @@ try {
   await page.locator('#another').click();
   await page.waitForFunction(() => document.querySelector('#quick-add-amount')?.value === '');
   await shot('narrow-repeat');
+  await button('Close transaction form').click();
+  await page.setViewportSize(viewport);
+  const times = [];
+  for (let i = 0; i < 5; i++) {
+    const start = performance.now();
+    await page.locator('[data-tour=quick-add]:visible').first().click();
+    await page.locator('#quick-add-amount').fill(String(460+i));
+    await page.locator('[aria-label="Recent categories"] button').first().click();
+    await page.locator('[aria-label="Frequent payments"] button').filter({hasText:'Inline'}).click();
+    await page.locator('button[type=submit]:visible').first().click();
+    await page.locator('#quick-add-amount').waitFor({state:'hidden'});
+    times.push(Math.round(performance.now()-start));
+  }
+  assert.equal((await ledger())[1].length,6);
+  console.log('Automated five saves, four control clicks plus amount fill, median ms',times.sort((a,b)=>a-b)[2]);
+  await page.evaluate(() => {
+    localStorage.setItem('brufin_theme','dark');
+    localStorage.setItem('brufin_color_palette','monochrome');
+    localStorage.setItem('brufin_app_scale_v2','1.3');
+  });
+  await page.setViewportSize({width:1280,height:880});
+  await page.reload();
+  await openSettings('desktop-dark-xl');
   await page.goto('http://127.0.0.1:8102');
   await page.getByText(/Resets on refresh/).first().waitFor();
   await page.reload();

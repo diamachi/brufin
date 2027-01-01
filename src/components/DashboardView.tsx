@@ -80,8 +80,9 @@ const DashboardViewComponent: React.FC<Props> = ({
   const prior = useMemo(() => transactions.filter(t => t.type === 'Expense' && t.date.startsWith(previous)), [transactions, previous]);
   const current = activeMonthKey === getCurrentMonthKey();
   const today = getTodayDateString();
+  const showBills = preferences.getItem('bf.bills') !== 'false';
   const bills = useMemo(() => {
-    if (!current || preferences.getItem('bf.bills') === 'false') return [];
+    if (!current || !showBills) return [];
     const end = new Date(year,month,0).getDate();
     const scheduled = getRecurringPaymentStatuses(recurring,transactions,activeMonthKey)
       .filter(item => item.isActive && !item.isPaid)
@@ -90,7 +91,7 @@ const DashboardViewComponent: React.FC<Props> = ({
     const cards = cardSummary(creditCards,transactions,plans,today).filter(c => c.outstanding > 0)
       .map(c => ({name:c.card.shortName, amount:c.outstanding, card:true, date:c.dueDate || ''}));
     return [...scheduled,...cards].sort((a,b) => (a.date || 'z').localeCompare(b.date || 'z'));
-  }, [current,year,month,activeMonthKey,recurring,transactions,creditCards,plans,today]);
+  }, [showBills,current,year,month,activeMonthKey,recurring,transactions,creditCards,plans,today]);
   const remainingBudget = monthlyTarget - totalExpense;
   const isBudgetOvershot = monthlyTarget > 0 && remainingBudget < 0;
   const spentPercent = monthlyTarget > 0 ? Math.round(totalExpense / monthlyTarget * 100) : 0;
@@ -228,7 +229,9 @@ const DashboardViewComponent: React.FC<Props> = ({
       <div className="dashboard-portfolio-grid grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* Credit Card Quick Teaser */}
         <div
-          onClick={onNavigateToCards}
+          role="button" tabIndex={0}
+            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNavigateToCards(); } }}
+            onClick={onNavigateToCards}
           className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer transition-all flex items-center justify-between shadow-sm"
         >
           <div className="flex items-center space-x-3">
@@ -249,6 +252,8 @@ const DashboardViewComponent: React.FC<Props> = ({
         {/* Loans & Liabilities Teaser */}
         {onNavigateToLoans && (
           <div
+            role="button" tabIndex={0}
+            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNavigateToLoans(); } }}
             onClick={onNavigateToLoans}
             className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer transition-all flex items-center justify-between shadow-sm"
           >

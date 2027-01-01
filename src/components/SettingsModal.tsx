@@ -138,7 +138,7 @@ export const SettingsModal: React.FC<Props> = ({
   theme,
   onThemeChange,
 }) => {
-  const [activeSection, setActiveSection] = useState<SettingsSection>(initialAnchor === 'payment' ? 'payment' : 'general');
+  const [activeSection, setActiveSection] = useState<SettingsSection>(initialAnchor === 'setup-payment' ? 'payment' : 'general');
   const [query, search] = useState('');
   const keywords = { general: 'theme tour privacy scale dashboard haptics', budget: 'spending income', cards: 'archive nickname due', payment: 'recurring cash upi', data: 'import backup restore delete recovery' };
   const results = SECTION_TABS.filter(tab => (tab.label + ' ' + keywords[tab.id]).toLowerCase().includes(query.trim().toLowerCase()));
@@ -383,13 +383,13 @@ export const SettingsModal: React.FC<Props> = ({
           </button>
         </div>
 
-        <div className="px-4 pt-2">
+        <div hidden={initialAnchor === 'setup-payment'} className="px-4 pt-2">
           <input type="search" className="bf-input w-full" aria-label="Search settings" placeholder="Search settings" value={query} onChange={e => search(e.target.value)}/>
           {query && <div className="bf-options">{results.length ? results.map(tab => <button key={tab.id}
             onClick={() => { search(''); goToSection(tab.id); }}>{tab.label}</button>) : <p role="status">No matches</p>}</div>}
         </div>
         {/* Section Tabs */}
-        <div className="px-5 pt-3 pb-3 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)]">
+        <div hidden={initialAnchor === 'setup-payment'} className="px-5 pt-3 pb-3 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)]">
           <div
             role="tablist"
             aria-label="Settings sections"
