@@ -94,6 +94,10 @@ try {
   assert.equal(saved.length,1);
   assert.equal(saved[0].paymentMode,'Credit Card - Everyday');
   assert.equal(saved[0].amount,450);
+  assert.equal(await page.getByText(/Today · latest statement/).count(),0);
+  const addButton = await page.locator('[aria-label="Card details"] button').filter({hasText:'Add expense'}).boundingBox();
+  const paidButton = await button('Paid the bill').boundingBox();
+  assert.ok(Math.abs(addButton.y - paidButton.y) < 2);
   await shot('after-cycle');
   await button('Undo').click();
   await page.getByText('Entry removed').waitFor();
@@ -123,8 +127,15 @@ try {
   }
   assert.equal((await ledger())[1].length,6);
   console.log('Automated five saves, four control clicks plus amount fill, median ms',times.sort((a,b)=>a-b)[2]);
-  const month = await page.locator('[data-tour=month-filter]').boundingBox();
-  assert.ok(Math.abs(month.x + month.width/2 - viewport.width/2) < 2);
+  for (const width of [320, 360, 412, 1024, viewport.width]) {
+    await page.setViewportSize({width,height:viewport.height});
+    const month = await page.locator('[data-tour=month-filter]').boundingBox();
+    const label = await page.locator('.bf-month-label').boundingBox();
+    const header = await page.locator('.app-header-grid').boundingBox();
+    assert.ok(Math.abs(month.x + month.width/2 - (header.x + header.width/2)) < 2);
+    assert.ok(Math.abs(label.x + label.width/2 - (month.x + month.width/2)) < 1);
+    assert.ok(Math.abs(label.y + label.height/2 - (month.y + month.height/2)) < 1);
+  }
   await button('Plan').click();
   await page.getByPlaceholder('Emergency fund').fill('Emergency fund');
   await page.locator('input[name=target]').fill('5000');
@@ -140,10 +151,18 @@ try {
   assert.equal(await progress.getAttribute('value'),'0');
   await button('Plan').click();
   await page.locator('[data-tour=settings]:visible').first().click();
-  await page.locator('#settings-tab-bills').waitFor();
+  await page.locator('#settings-tab-payment').waitFor();
   await shot('settings-list');
-  await page.locator('#settings-tab-bills').click();
-  await page.locator('.bf-settings').getByText('Add recurring bill').click();
+  await page.locator('#settings-tab-general').click();
+  const check = page.getByRole('checkbox',{name:'Upcoming bills'});
+  await check.uncheck();
+  await shot('settings-checkboxes');
+  await check.check();
+  await button('Back to settings').click();
+  await page.locator('#settings-tab-payment').click();
+  await page.locator('.bf-settings').getByText('Add recurring payment').click();
+  await button('Split over months').waitFor();
+  await page.getByLabel('Due day of month').waitFor();
   await page.getByLabel('Bill name',{exact:true}).fill('Broadband');
   await page.getByLabel('Monthly amount',{exact:true}).fill('499');
   await button('Save bill').click();

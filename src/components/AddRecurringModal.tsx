@@ -278,7 +278,7 @@ export const AddRecurringModal: React.FC<Props> = ({
 
               {/* Duration: Ongoing vs Months */}
               <div className="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-[var(--brufin-surface-alt)] rounded-xl border border-[var(--brufin-line)]/50 dark:border-[var(--brufin-line)]">
-                <div className="flex items-center space-x-2">
+                <div className="flex items-center gap-3">
                   <input
                     type="checkbox"
                     id="ongoing-check"
@@ -287,7 +287,7 @@ export const AddRecurringModal: React.FC<Props> = ({
                     className="w-4 h-4 rounded text-[var(--brufin-accent-ink)] focus:ring-[var(--brufin-accent-ink)] border-[var(--brufin-line)]"
                   />
                   <label htmlFor="ongoing-check" className="text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
-                    Ongoing indefinite bill (no end date)
+                    Ongoing (no end date)
                   </label>
                 </div>
                 {!isOngoing && (

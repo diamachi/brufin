@@ -161,7 +161,7 @@ const NavbarComponent: React.FC<Props> = ({
               className="bf-month-trigger"
             >
               <Calendar className="h-3.5 w-3.5 shrink-0 text-[var(--brufin-accent-ink)]" />
-              <span className="min-w-0 text-center">{formatMonthYearShort(selectedMonth)}</span>
+              <span className="bf-month-label">{formatMonthYearShort(selectedMonth)}</span>
               <ChevronDown className={`h-3 w-3 shrink-0 text-[var(--brufin-accent-ink)] transition-transform duration-200 ${isMonthMenuOpen ? 'rotate-180' : ''}`} />
             </button>
 

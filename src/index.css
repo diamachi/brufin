@@ -792,7 +792,33 @@ html[data-private] :is(input[type=number],input[inputmode=decimal],input[inputmo
   display:block; min-height:44px; padding:.5rem .75rem; margin-top:.3rem;
   background:var(--brufin-surface-alt); border:1px solid var(--brufin-line); border-radius:.75rem;
 }
-.bf-panel input[type=checkbox] { width:1.25rem; height:1.25rem; margin:0; }
+.bf-settings-body {scrollbar-width:thin; scrollbar-color:var(--brufin-accent-border) transparent}
+.bf-settings .bf-pages button {min-height:5rem; padding:1.1rem 1rem; gap:1rem; font-size:1rem}
+.bf-settings .bf-pages small {margin-top:.25rem; font-size:.875rem; line-height:1.45}
+.bf-settings .bf-panel .bf-check-row {
+  display:flex; align-items:center; gap:1rem; min-height:3.5rem; padding:.75rem 0;
+  font-size:.9375rem; font-weight:500; line-height:1.45; cursor:pointer;
+}
+.bf-check-row + .bf-check-row {border-top:1px solid var(--brufin-line)}
+.bf-check-row + p {margin-top:.5rem}
+.bf-settings button[role=switch] {min-height:1.5rem; align-items:center}
+.bf-settings button[role=switch] > span {background:#fff}
+:is(.bf-settings,.bf-bill) input[type=checkbox] {
+  appearance:none; flex:none; display:grid; place-content:center; cursor:pointer;
+  width:1.4rem; height:1.4rem; margin:0; padding:0; border-radius:.45rem;
+  border:1.5px solid var(--brufin-accent-border); background:var(--brufin-surface-alt);
+}
+:is(.bf-settings,.bf-bill) input[type=checkbox]:checked {
+  background:var(--brufin-accent-bg); border-color:var(--brufin-accent-bg);
+}
+:is(.bf-settings,.bf-bill) input[type=checkbox]:checked::before {
+  content:""; width:.45rem; height:.77rem; border:solid white;
+  border-width:0 .14rem .14rem 0; transform:translateY(-.08rem) rotate(45deg);
+}
+@media(forced-colors:active) {
+  :is(.bf-settings,.bf-bill) input[type=checkbox] {appearance:auto}
+  :is(.bf-settings,.bf-bill) input[type=checkbox]:checked::before {content:none}
+}
 .bf-decision, [role=dialog] { color:var(--brufin-on-dark,inherit); }
 html:not(.dark) .bf-decision, html:not(.dark) [role=dialog] { color:#342922; }
 
@@ -842,12 +868,16 @@ html:not(.dark) .bf-decision, html:not(.dark) [role=dialog] { color:#342922; }
 }
 /* Equal space on both sides keeps the month centered in the screen and inside its pill. */
 .bf-month-trigger {
-  display:grid; grid-template-columns:1rem 1fr 1rem; place-items:center; gap:.375rem;
-  padding:0 .75rem; min-height:44px; min-width:9rem; border-radius:999px;
+  position:relative; display:flex; align-items:center; justify-content:center;
+  padding:0 2rem; min-height:44px; min-width:9rem; border-radius:999px;
   background:color-mix(in srgb,var(--brufin-accent-ink) 13%,var(--brufin-canvas));
   border:1px solid color-mix(in srgb,var(--brufin-accent-ink) 32%,var(--brufin-canvas));
   color:inherit; font-size:.875rem; font-weight:700; white-space:nowrap;
 }
+.bf-month-label {display:block; text-align:center; line-height:1.2; font-variant-numeric:tabular-nums}
+.bf-month-trigger > svg {position:absolute; inset-block:0; margin-block:auto}
+.bf-month-trigger > svg:first-child {left:.75rem}
+.bf-month-trigger > svg:last-child {right:.75rem}
 .dark .bf-month-trigger {
   background:color-mix(in srgb,var(--brufin-accent-ink) 22%,var(--brufin-canvas));
   color:var(--brufin-on-dark);
@@ -870,9 +900,6 @@ html:not(.dark) .bf-decision, html:not(.dark) [role=dialog] { color:#342922; }
   .bf-actions button:nth-child(4) {grid-column:6}
   .bf-actions [data-tour=settings] {grid-column:7}
   .bf-month {grid-column:4; grid-row:1; width:100%}
-  .bf-month-trigger {width:100%; min-width:0; font-size:clamp(12px,3.35vw,15px); padding:0; gap:0; grid-template-columns:1rem 1fr 1rem}
-  .bf-month-trigger svg:first-child {visibility:hidden}
-}
-@media(max-width:360px) {
-  .bf-month-trigger {grid-template-columns:12px 1fr 12px}
+  .bf-month-trigger {width:100%; min-width:0; font-size:clamp(12px,3.35vw,15px); padding:0}
+  .bf-month-trigger svg {display:none}
 }

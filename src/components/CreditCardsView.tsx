@@ -1,5 +1,4 @@
-import { getTodayDateString } from '../utils/dateUtils';
-import { cardSummary, paymentDue } from '../utils/cardSummary';
+import { paymentDue } from '../utils/cardSummary';
 import { EmptyArt } from './EmptyArt';
 import { Privacy } from './Privacy';
 /**
@@ -40,9 +39,6 @@ const CreditCardsViewComponent: React.FC<Props> = ({
   onUpdateCreditCards,
 }) => {
   React.useContext(Privacy);
-  const todayKey = getTodayDateString();
-  const summary = useMemo(() => cardSummary(creditCards, transactions, plans, todayKey),
-    [creditCards, transactions, plans, todayKey]);
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const [editor, setEditor] = useState<CreditCard | 'new' | null>(null);
@@ -143,17 +139,6 @@ const CreditCardsViewComponent: React.FC<Props> = ({
         {creditCards.length > 0 && <button className="bf-btn flex items-center gap-1" onClick={handleOpenAdd}><Plus size={15}/>Add credit card</button>}
       </header>
 
-      {summary.length > 0 && <section className="bf-panel bf-numbers space-y-2">
-        <h3>Today · latest statement and new purchases</h3>
-        <p className="text-sm">Usage includes the unpaid part of the latest statement and unbilled spending. Older balances are excluded.</p>
-        {summary.map(({card, billed, outstanding, unbilled, utilization, dueDate}, index) =>
-          <button key={card.id} className="block w-full text-left text-sm py-2 border-b border-[var(--brufin-line)]"
-            aria-pressed={safeIndex === index} onClick={() => setCurrentIndex(index)}>
-            <strong>{safeIndex === index ? '✓ ' : ''}{card.shortName}{card.archived && ' · Archived'}</strong> · {utilization.toFixed(1)}% used
-            <span className="block">Billed {formatINR(billed)} · Unbilled {formatINR(unbilled)}</span>
-            <span>{formatINR(outstanding)} unpaid · {dueDate ? 'Due ' + dueDate : 'Due day unset'}</span>
-          </button>)}
-      </section>}
       {/* 2. Empty State if no cards exist */}
       {cardStats.length === 0 ? (
         <div className="p-8 text-center rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm space-y-3">
@@ -182,8 +167,12 @@ const CreditCardsViewComponent: React.FC<Props> = ({
             <div onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} className="touch-pan-y select-none">
               <CardFace card={activeCard} onEdit={() => handleOpenEdit(activeCard)} onDelete={() => handleDeleteCard(activeCard)} />
             </div>
-            {!activeCard.archived && <button className="bf-btn w-full" onClick={() => addExpense(activeCard.name)}>Add expense · {activeCard.shortName}</button>}
-            <PayBill due={paymentDue(activeCard.cycleEnd, activeCard.dueDay)} key={activeCard.id+activeCard.cycleEnd} plans={plans} cardId={activeCard.id} statement={activeCard.cycleEnd} spent={activeCard.spent}/>
+            <div className="flex flex-wrap items-center gap-2">
+              {!activeCard.archived && <button className="bf-btn flex-1" aria-label={'Add expense to ' + activeCard.shortName}
+                onClick={() => addExpense(activeCard.name)}>Add expense</button>}
+              <PayBill due={paymentDue(activeCard.cycleEnd, activeCard.dueDay)} key={activeCard.id+activeCard.cycleEnd}
+                plans={plans} cardId={activeCard.id} statement={activeCard.cycleEnd} spent={activeCard.spent}/>
+            </div>
           </section>
         )
       )}

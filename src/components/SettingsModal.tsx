@@ -94,14 +94,13 @@ const METHOD_ICON_OPTIONS = [
   { label: 'Other', icon: 'HelpCircle', type: 'other' as const },
 ];
 
-type SettingsSection = 'general' | 'budget' | 'payment' | 'cards' | 'bills' | 'data';
+type SettingsSection = 'general' | 'budget' | 'payment' | 'cards' | 'data';
 
 const pages = [
   { id: 'general', label: 'General', icon: Palette, detail: 'Appearance, privacy, dashboard and tour' },
   { id: 'budget', label: 'Budget & categories', icon: Tag, detail: 'Monthly target, expenses and income' },
-  { id: 'payment', label: 'Payment methods', icon: Landmark, detail: 'UPI, bank accounts, cash and wallets' },
+  { id: 'payment', label: 'Payments & bills', icon: Landmark, detail: 'Recurring bills, UPI, bank accounts and cash' },
   { id: 'cards', label: 'Credit cards', icon: CreditCard, detail: 'Limits, statements, due dates and archive' },
-  { id: 'bills', label: 'Recurring bills', icon: Repeat, detail: 'Subscriptions, instalments and schedules' },
   { id: 'data', label: 'Data & backups', icon: Database, detail: 'Export, import, recovery and reset' },
 ] as const;
 
@@ -146,7 +145,7 @@ export const SettingsModal: React.FC<Props> = ({
     initialAnchor === 'setup-payment' ? 'payment' : initialAnchor ? 'general' : null);
   const [query, search] = useState('');
   const results = pages.filter(page => !(browserDemoOnly && page.id === 'data') &&
-    (page.label + ' ' + page.detail + (page.id === 'general' ? ' theme scale vibrate haptics' : '')).toLowerCase().includes(query.trim().toLowerCase()));
+    (page.label + ' ' + page.detail + (page.id === 'general' ? ' theme scale vibrate haptics' : page.id === 'payment' ? ' payment methods subscriptions instalments schedules wallets' : '')).toLowerCase().includes(query.trim().toLowerCase()));
   const goBack = () => {
     if (!activeSection || initialAnchor === 'setup-payment') return onClose();
     setActiveSection(null);
@@ -356,7 +355,7 @@ export const SettingsModal: React.FC<Props> = ({
           </button>
         </div>
 
-        <div ref={contentRef} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4 outline-none">
+        <div ref={contentRef} tabIndex={-1} className="bf-settings-body min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 space-y-4 outline-none">
           {!activeSection && <>
             <input type="search" className="bf-input w-full" aria-label="Search settings" placeholder="Search settings" value={query} onChange={e => search(e.target.value)}/>
             <nav aria-label="Settings pages" className="bf-pages">
@@ -365,7 +364,6 @@ export const SettingsModal: React.FC<Props> = ({
                   <span className="bf-page-icon"><Icon size={19}/></span>
                   <span className="min-w-0 flex-1"><strong>{label}</strong><small>{detail}</small></span>
                   {id === 'cards' && <b>{creditCards.length}</b>}
-                  {id === 'bills' && <b>{recurringPayments.length}</b>}
                   <ChevronRight size={16} aria-hidden="true"/>
                 </button>
               ))}
@@ -382,7 +380,7 @@ export const SettingsModal: React.FC<Props> = ({
                   ['private','Hide amounts at launch',false],
                   ['background','Hide amounts when leaving BruFin',false],
                   ...(Capacitor.getPlatform() === 'android' && navigator.vibrate ? [['vibrate','Vibrate after saving an entry',false] as const] : [])
-                ].map(([key,label,enabled]) => <label key={String(key)} className="flex items-center gap-3 min-h-11">
+                ].map(([key,label,enabled]) => <label key={String(key)} className="bf-check-row">
                   <input type="checkbox" className="size-5" defaultChecked={(preferences.getItem('bf.'+key) ?? String(enabled)) === 'true'}
                     onChange={e => preferences.setItem('bf.'+key,String(e.target.checked))}/>{label}
                 </label>)}
@@ -476,7 +474,7 @@ export const SettingsModal: React.FC<Props> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => goToSection('bills')}
+                    onClick={() => goToSection('payment', 'settings-recurring')}
                     className="group flex w-full items-center gap-2.5 rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-canvas)]/60 p-2.5 text-left transition-colors hover:border-[var(--brufin-accent-border)] hover:bg-[var(--brufin-canvas)] dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface-alt)]/60 dark:hover:bg-[var(--brufin-surface-alt)] cursor-pointer sm:gap-3"
                   >
                     <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--brufin-accent-bg)]/15 text-[var(--brufin-accent-ink)] sm:flex">
@@ -660,6 +658,7 @@ export const SettingsModal: React.FC<Props> = ({
                 {onToggleBalancePrompts && (
                   <button
                     type="button"
+                    role="switch" aria-checked={balancePromptsEnabled}
                     onClick={() => onToggleBalancePrompts(!balancePromptsEnabled)}
                     className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] ${
                       balancePromptsEnabled ? 'bg-[var(--brufin-accent-bg)]' : 'bg-slate-300 dark:bg-[var(--brufin-line)]'
@@ -692,6 +691,7 @@ export const SettingsModal: React.FC<Props> = ({
                   {onToggleDiagnostics && (
                     <button
                       type="button"
+                      role="switch" aria-checked={diagnosticsEnabled}
                       onClick={() => onToggleDiagnostics(!diagnosticsEnabled)}
                       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] ${
                         diagnosticsEnabled ? 'bg-[var(--brufin-accent-bg)]' : 'bg-slate-300 dark:bg-[var(--brufin-line)]'
@@ -879,6 +879,23 @@ export const SettingsModal: React.FC<Props> = ({
 
           {activeSection === 'payment' && (
             <>
+              {initialAnchor !== 'setup-payment' && <section id="settings-recurring" className="space-y-3">
+                <h3 className="text-base font-bold">Recurring bills</h3>
+                <p className="text-sm">Set up a schedule here. Record each payment in Expenses when you pay it.</p>
+                <button className="bf-btn bf-main w-full" onClick={() => openBill()}>Add recurring payment</button>
+                {recurringPayments.map(r => <article className="bf-panel" key={r.id}>
+                  <div className="flex flex-wrap justify-between gap-2 font-bold">
+                    <span>{r.name}</span><span>{formatINR(r.amount)}</span>
+                  </div>
+                  <p className="my-1">{r.category} · {r.paymentMode.replace('Credit Card - ', '')}</p>
+                  <p>{r.dueDay ? 'Due day ' + r.dueDay : 'Due day unset'} · {r.validTill || 'Ongoing'}</p>
+                  <div className="mt-3 flex justify-between border-t border-[var(--brufin-line)] pt-2">
+                    <button className="bf-btn" aria-label={'Edit ' + r.name} onClick={() => openBill(r)}>Edit bill</button>
+                    <button className="text-rose-700 dark:text-rose-300" aria-label={'Remove ' + r.name} onClick={() => handleDeleteRecurring(r)}>Remove</button>
+                  </div>
+                </article>)}
+              </section>}
+
               {/* Manage Pre-Existing Payment Methods */}
               <div id="settings-payment-methods" className="scroll-mt-4 p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <div className="flex items-start justify-between gap-3">
@@ -1006,22 +1023,6 @@ export const SettingsModal: React.FC<Props> = ({
 
             </>
           )}
-          {activeSection === 'bills' && <section className="space-y-4">
-            <p className="text-sm">Set up a schedule here. Record each payment in Expenses when you pay it.</p>
-            <button className="bf-btn bf-main w-full" onClick={() => openBill()}>Add recurring bill</button>
-            {recurringPayments.map(r => <article className="bf-panel" key={r.id}>
-              <div className="flex flex-wrap justify-between gap-2 font-bold">
-                <span>{r.name}</span><span>{formatINR(r.amount)}</span>
-              </div>
-              <p className="my-1">{r.category} · {r.paymentMode.replace('Credit Card - ', '')}</p>
-              <p>{r.dueDay ? 'Due day ' + r.dueDay : 'Due day unset'} · {r.validTill || 'Ongoing'}</p>
-              <div className="mt-3 flex justify-between border-t border-[var(--brufin-line)] pt-2">
-                <button className="bf-btn" aria-label={'Edit ' + r.name} onClick={() => openBill(r)}>Edit bill</button>
-                <button className="text-rose-700 dark:text-rose-300" aria-label={'Remove ' + r.name} onClick={() => handleDeleteRecurring(r)}>Remove</button>
-              </div>
-            </article>)}
-          </section>}
-
           {!browserDemoOnly && activeSection === 'data' && (
             <>
               {/* Demo Mode & Database State */}

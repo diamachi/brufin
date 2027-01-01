@@ -70,13 +70,14 @@ export function PayBill({
   const existing = plans.find((p): p is Bill => p.kind === 'bill' && p.id === id);
   const { change, busy, message } = usePlans(plans);
   const remaining = Math.round((spent - (existing?.paid ?? 0)) * 100) / 100;
-  return <div className="flex items-center justify-end gap-2">
-    <span role="status" className="text-xs">{message.startsWith('Could') ? message : ''}</span>
-    <button className="bf-btn bill-paid" disabled={busy || remaining <= 0}
+  if (spent <= 0) return null;
+  return <>
+    <button className="bf-btn bill-paid grow-0 shrink-0 ml-auto" disabled={busy || remaining <= 0}
       onClick={() => change({ kind: 'bill', id, statement, cardId, due: existing?.due ?? due ?? statement, paid: spent })}>
-      {remaining <= 0 ? (spent > 0 ? '✓ Bill paid' : 'Nothing to pay') : 'Paid the bill'}
+      {remaining <= 0 ? '✓ Bill paid' : 'Paid the bill'}
     </button>
-  </div>;
+    {message.startsWith('Could') && <span role="alert" className="basis-full text-sm">{message}</span>}
+  </>;
 }
 
 function Goals({ data, contribute }: { data: LocalDatabaseData; contribute: (goalId:string) => void }) {
