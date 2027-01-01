@@ -34,7 +34,7 @@ it('retains the first state on each of the last seven active days and honours op
   await db.setRecoveryEnabled(false);
   await db.saveDailyRecovery();
   await db.saveLocalDatabaseSections({ monthlyTarget: 70 }, 'before-import');
-  expect(await db.recoveryHistory()).toEqual({ enabled: false, days: [], beforeImport: false, beforeUpdate: false });
+  expect(await db.recoveryHistory()).toEqual({ enabled: false, days: [], beforeDelete: false, beforeImport: false, beforeUpdate: false });
   expect(db.getLocalDatabaseData().monthlyTarget).toBe(70);
 });
 
@@ -48,7 +48,7 @@ it('protects pre-import records, rolls back a failed import, and deletes recover
   expect((await db.readRecoveryPoint('before-import')).data.monthlyTarget).toBe(73);
   expect(db.getLocalDatabaseData().monthlyTarget).toBe(92);
   await (await import('./storage')).clearAllData();
-  expect(await db.recoveryHistory()).toEqual({ enabled: true, days: [], beforeImport: false, beforeUpdate: false });
+  expect(await db.recoveryHistory()).toEqual({ enabled: true, days: [], beforeDelete: false, beforeImport: false, beforeUpdate: false });
 });
 
 it('round trips a JSON backup with the current ledger', async () => {
@@ -97,4 +97,28 @@ it('restores planning records, preserves them on partial legacy imports and reje
   expect(db.getLocalDatabaseData().plans).toEqual(plans);
   expect(()=>validateData({plans:[{...plans[2],paid:-1}]})).toThrow();
   expect(()=>validateData({plans:[{...plans[2],due:'2025-12-01'}]})).toThrow();
+});
+
+it('upgrades a populated v2 ledger, exports it, and recovers a deletion without replacing the import point', async () => {
+  const db = await import('./localDatabase');
+  await db.initializeLocalDatabase();
+  const { generateSampleData } = await import('../data/dummyData');
+  const sample = generateSampleData();
+  await db.saveLocalDatabaseSections(sample);
+  const original = db.getLocalDatabaseData();
+  const file = backupFile(original);
+  vi.resetModules();
+  const upgraded = await import('./localDatabase');
+  await upgraded.initializeLocalDatabase();
+  const loaded = upgraded.getLocalDatabaseData();
+  expect([...loaded.transactions].sort((a,b) => a.id.localeCompare(b.id))).toEqual(
+    [...original.transactions].sort((a,b) => a.id.localeCompare(b.id)));
+  expect({...loaded, transactions: []}).toEqual({...original, transactions: []});
+  await upgraded.saveLocalDatabaseSections({ transactions: loaded.transactions.slice(1) }, 'before-delete');
+  expect((await upgraded.readRecoveryPoint('before-delete')).data).toEqual(loaded);
+  await upgraded.saveLocalDatabaseSections(validateData(JSON.parse(await file.text()), true), 'before-import');
+  expect(upgraded.getLocalDatabaseData()).toEqual(original);
+  expect((await upgraded.readRecoveryPoint('before-import')).data.transactions).toHaveLength(loaded.transactions.length-1);
+  await upgraded.setRecoveryEnabled(false);
+  await expect(upgraded.readRecoveryPoint('before-delete')).rejects.toThrow();
 });

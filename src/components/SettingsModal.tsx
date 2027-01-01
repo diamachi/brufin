@@ -36,6 +36,8 @@ import { CategoryIcon } from './CategoryIcon';
 import { DataGuide } from './Privacy';
 import { browserDemoOnly } from '../utils/installMode';
 import { useModalDialog } from '../hooks/useModalDialog';
+import { preferences } from '../utils/preferences';
+import { Capacitor } from '@capacitor/core';
 import { BackupPanel } from './Backups';
 import type { Backups } from '../hooks/useBackups';
 import { UpdateSettings } from './WebUpdates';
@@ -432,6 +434,20 @@ export const SettingsModal: React.FC<Props> = ({
         >
           {activeSection === 'general' && (
             <>
+              <section className="bf-panel">
+                <h3>Dashboard and privacy</h3>
+                {[
+                  ['bills','Upcoming bills',true],
+                  ['distribution','Spending breakdown',true],
+                  ['private','Hide amounts at launch',false],
+                  ['background','Hide amounts when leaving BruFin',false],
+                  ...(Capacitor.getPlatform() === 'android' && navigator.vibrate ? [['vibrate','Vibrate after saving an entry',false] as const] : [])
+                ].map(([key,label,enabled]) => <label key={String(key)} className="flex items-center gap-3 min-h-11">
+                  <input type="checkbox" className="size-5" defaultChecked={(preferences.getItem('bf.'+key) ?? String(enabled)) === 'true'}
+                    onChange={e => preferences.setItem('bf.'+key,String(e.target.checked))}/>{label}
+                </label>)}
+                <p className="text-sm">Masking hides formatted amounts only. Use your device lock to restrict access.</p>
+              </section>
               {/* Appearance */}
               <div className="p-4 rounded-2xl bg-[var(--brufin-surface)] border border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <div className="flex items-center gap-2">

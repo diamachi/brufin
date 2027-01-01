@@ -233,6 +233,7 @@ const DAY_PREFIX = 'recovery:day:';
 const RECOVERY_OFF = 'recovery:disabled';
 const BEFORE_UPDATE = 'recovery:before-update';
 const LAST_VERSION = 'app-version';
+const BEFORE_DELETE = 'recovery:before-delete';
 const BEFORE_IMPORT = 'recovery:before-import';
 const dailyRange = () => IDBKeyRange.bound(DAY_PREFIX, DAY_PREFIX + '\uffff');
 export interface RecoveryPoint {
@@ -246,6 +247,7 @@ export async function recoveryHistory() {
   const store = tx.objectStore(RECOVERY_STORE);
   const keys = store.getAllKeys(dailyRange());
   const disabled = store.getKey(RECOVERY_OFF);
+  const deletion = store.getKey(BEFORE_DELETE);
   const previous = store.getKey(BEFORE_IMPORT);
   const update = store.getKey(BEFORE_UPDATE);
   await waitForTransaction(tx);
@@ -253,12 +255,13 @@ export async function recoveryHistory() {
     enabled: !disabled.result,
     days: keys.result.map(key => String(key).slice(DAY_PREFIX.length)).reverse(),
     beforeUpdate: Boolean(update.result),
+    beforeDelete: Boolean(deletion.result),
     beforeImport: Boolean(previous.result),
   };
 }
 
 export async function readRecoveryPoint(day: string): Promise<RecoveryPoint> {
-  const saved = await readRecoveryMetadata<RecoveryPoint>(day === 'before-update' ? BEFORE_UPDATE : day === 'before-import' ? BEFORE_IMPORT : DAY_PREFIX + day);
+  const saved = await readRecoveryMetadata<RecoveryPoint>(day === 'before-delete' ? BEFORE_DELETE : day === 'before-update' ? BEFORE_UPDATE : day === 'before-import' ? BEFORE_IMPORT : DAY_PREFIX + day);
   if (!saved || !Number.isFinite(Date.parse(saved.created))) throw new Error('Copy unavailable');
   validateSnapshot(saved.data);
   return saved;
@@ -272,6 +275,7 @@ export async function setRecoveryEnabled(enabled: boolean) {
   else {
     store.put({ key: RECOVERY_OFF, value: true });
     store.delete(dailyRange());
+    store.delete(BEFORE_DELETE);
     store.delete(BEFORE_IMPORT);
     store.delete(BEFORE_UPDATE);
   }
@@ -301,20 +305,21 @@ export async function saveDailyRecovery(): Promise<void> {
   await waitForTransaction(tx);
 }
 
-type RecoveryAction = 'erase' | 'before-import' | 'sample';
+type RecoveryAction = 'before-delete' | 'erase' | 'before-import' | 'sample';
 
 async function writeSectionsDirect(database: IDBDatabase, data: LocalDatabaseUpdates, previous?: LocalDatabaseData, recovery?: RecoveryAction) {
   const tx = database.transaction([SECTION_STORE, TRANSACTIONS_STORE, RECOVERY_STORE], 'readwrite');
   const store = tx.objectStore(RECOVERY_STORE);
-  const disabled = recovery === 'before-import' ? store.getKey(RECOVERY_OFF) : null;
+  const disabled = recovery === 'before-import' || recovery === 'before-delete' ? store.getKey(RECOVERY_OFF) : null;
   checkStoredData(tx, previous ?? EMPTY_DATA, Object.keys(disabled ? EMPTY_DATA : data) as SectionName[],
     () => {
       if (recovery === 'erase') {
         store.delete(dailyRange());
+        store.delete(BEFORE_DELETE);
         store.delete(BEFORE_IMPORT);
         store.delete(BEFORE_UPDATE);
       } else if (disabled && !disabled.result && previous) {
-        store.put({ key: BEFORE_IMPORT, value: { created: new Date().toISOString(), data: previous } });
+        store.put({ key: recovery === 'before-delete' ? BEFORE_DELETE : BEFORE_IMPORT, value: { created: new Date().toISOString(), data: previous } });
       }
       queueWrites(tx, data, previous?.transactions ?? []);
     }, !previous);

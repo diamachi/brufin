@@ -1,3 +1,7 @@
+import { preferences } from '../utils/preferences';
+import { getRecurringPaymentStatuses } from '../utils/storage';
+import { getTodayDateString } from '../utils/dateUtils';
+import { cardSummary } from '../utils/cardSummary';
 import { Privacy } from './Privacy';
 /**
  * Aggregates monthly income, expenses, balances, and portfolio figures into the overview dashboard.
@@ -19,6 +23,10 @@ import { ExpenseDistributionCard } from './ExpenseDistributionCard';
 
 import { MonthReview } from './WorkspaceTools';
 interface Props {
+  recurring: import('../types').RecurringPayment[];
+  plans: import('../types').Plan[];
+  add: () => void;
+  viewMonth: (month: string) => void;
   onEditTransaction: (row:Transaction)=>void;
   transactions: Transaction[];
   monthlyTarget: number;
@@ -34,7 +42,7 @@ interface Props {
 }
 
 const DashboardViewComponent: React.FC<Props> = ({
-  transactions,
+  transactions, recurring, plans, add, viewMonth,
   monthlyTarget,
   creditCards,
   monthlyBalances = [],
@@ -67,9 +75,25 @@ const DashboardViewComponent: React.FC<Props> = ({
     return { totalExpense: expense, ccSpending: cardSpend };
   }, [transactions, activeMonthKey]);
 
+  const [year, month] = activeMonthKey.split('-').map(Number);
+  const previous = getCurrentMonthKey(new Date(year, month - 2, 1));
+  const prior = useMemo(() => transactions.filter(t => t.type === 'Expense' && t.date.startsWith(previous)), [transactions, previous]);
+  const current = activeMonthKey === getCurrentMonthKey();
+  const today = getTodayDateString();
+  const bills = useMemo(() => {
+    if (!current || preferences.getItem('bf.bills') === 'false') return [];
+    const end = new Date(year,month,0).getDate();
+    const scheduled = getRecurringPaymentStatuses(recurring,transactions,activeMonthKey)
+      .filter(item => item.isActive && !item.isPaid)
+      .map(({recurring:r}) => ({name:r.name, amount:r.amount, card:false,
+        date:r.dueDay ? activeMonthKey + '-' + String(Math.min(end,r.dueDay)).padStart(2,'0') : ''}));
+    const cards = cardSummary(creditCards,transactions,plans,today).filter(c => c.outstanding > 0)
+      .map(c => ({name:c.card.shortName, amount:c.outstanding, card:true, date:c.dueDate || ''}));
+    return [...scheduled,...cards].sort((a,b) => (a.date || 'z').localeCompare(b.date || 'z'));
+  }, [current,year,month,activeMonthKey,recurring,transactions,creditCards,plans,today]);
   const remainingBudget = monthlyTarget - totalExpense;
-  const isBudgetOvershot = remainingBudget < 0;
-  const spentPercent = Math.round((totalExpense / (monthlyTarget || 1)) * 100);
+  const isBudgetOvershot = monthlyTarget > 0 && remainingBudget < 0;
+  const spentPercent = monthlyTarget > 0 ? Math.round(totalExpense / monthlyTarget * 100) : 0;
 
   // Unified Bank & Cash Balance for active month (single total balance)
   const unifiedBal = useMemo(() => {
@@ -97,7 +121,7 @@ const DashboardViewComponent: React.FC<Props> = ({
               ? 'bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/40'
               : 'bg-[var(--brufin-positive-soft)] dark:bg-[var(--brufin-accent-active)]/15 text-[var(--brufin-positive-ink)] dark:text-[var(--brufin-positive-ink)] border-[var(--brufin-positive-border)] dark:border-[var(--brufin-accent-border)]/30'
           }`}>
-            {isBudgetOvershot ? (
+            {!monthlyTarget ? 'No budget' : isBudgetOvershot ? (
               <>
                 <AlertCircle className="w-3 h-3" />
                 <span>Overshot</span>
@@ -116,14 +140,23 @@ const DashboardViewComponent: React.FC<Props> = ({
           <h2 className={`text-2xl sm:text-3xl font-black tracking-tight ${
             isBudgetOvershot ? 'text-rose-700 dark:text-rose-400' : 'text-[var(--brufin-positive-ink)] dark:text-[var(--brufin-positive-ink)]'
           }`}>
-            {totalExpense === 0
-              ? 'No spending yet'
+            {!monthlyTarget ? formatINR(totalExpense) + ' spent'
+              : totalExpense === 0 ? formatINR(monthlyTarget) + ' available'
               : isBudgetOvershot
                 ? `Overshot by ${formatINR(Math.abs(remainingBudget))}`
                 : `Budget remaining ${formatINR(remainingBudget)}`}
           </h2>
         </div>
 
+        {current && monthlyTarget > 0 && <p className="mb-3 text-sm">
+          {formatINR(Math.max(0,remainingBudget) / (greeting.daysLeft + 1),true)} per day including today
+        </p>}
+        {prior.length > 0 && <button className="text-sm underline min-h-11" onClick={() => viewMonth(previous)}>
+          {formatMonthYear(previous)} · {formatINR(prior.reduce((sum,t) => sum + t.amount,0))} spent ↗
+        </button>}
+        {totalExpense === 0 && (transactions.some(t => t.type === 'Expense')
+          ? <button className="bf-btn" onClick={() => viewMonth('All')}>No matches · View all expenses</button>
+          : <button className="bf-btn bf-main" onClick={add}>Add first expense</button>)}
         {/* Progress Bar */}
         <div className="space-y-1.5 mb-1">
           <div className="flex justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -177,12 +210,19 @@ const DashboardViewComponent: React.FC<Props> = ({
       </section>
       </div>
 
-      <ExpenseDistributionCard onEditTransaction={onEditTransaction}
+      {bills.length > 0 && <section className="bf-panel">
+        <h3>Upcoming and unpaid bills</h3>
+        {bills.map((bill,i) => <button key={i} className="w-full flex flex-wrap justify-between gap-2 min-h-11 text-sm items-center"
+          onClick={bill.card ? onNavigateToCards : onNavigateToTransactions}>
+          <span>{bill.name} · {bill.date || 'Date unset'}</span><strong>{formatINR(bill.amount)} ↗</strong>
+        </button>)}
+      </section>}
+      {preferences.getItem('bf.distribution') !== 'false' && <ExpenseDistributionCard onEditTransaction={onEditTransaction}
         key={selectedMonth}
         transactions={transactions}
         selectedMonth={selectedMonth}
         onNavigateToExpenses={onNavigateToTransactions}
-      />
+      />}
 
       {/* 7. Quick Portfolio Teasers (Cards & Loans) */}
       <div className="dashboard-portfolio-grid grid grid-cols-1 sm:grid-cols-2 gap-3">

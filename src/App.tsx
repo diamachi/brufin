@@ -94,7 +94,7 @@ export const App: React.FC = () => {
     return [data.transactions, data.investments, data.loans, data.creditCards, data.recurringPayments,
       data.bankAccounts, data.monthlyBalances, data.plans].some(items => items.length > 0);
   });
-  const [step, setStep] = useState(() => hasOnboarded && !browserDemoOnly && !isDemoModeActive() ? setupStep() : '');
+  const [step, setStep] = useState<ReturnType<typeof setupStep>>(() => hasOnboarded && !browserDemoOnly && !isDemoModeActive() ? setupStep() : '');
   const [firstSession] = useState(!hasOnboarded || !!step);
   function move(next: ReturnType<typeof setupStep>) {
     preferences.setItem('bf.setup', next);
@@ -144,7 +144,20 @@ export const App: React.FC = () => {
   } = useFinanceData(showToast);
 
   const [period, setPeriod] = useState<Period | null>(null);
-  const [hidden, mask] = useState(false);
+  const [hidden, mask] = useState(() => preferences.getItem('bf.private') === 'true');
+  React.useLayoutEffect(() => {
+    document.documentElement.toggleAttribute('data-private', hidden);
+  }, [hidden]);
+  useEffect(() => {
+    function conceal() {
+      if (document.hidden && preferences.getItem('bf.background') === 'true') {
+        document.documentElement.toggleAttribute('data-private', true);
+        mask(true);
+      }
+    }
+    document.addEventListener('visibilitychange', conceal);
+    return () => document.removeEventListener('visibilitychange', conceal);
+  }, []);
   function toggleAmounts() {
     document.documentElement.toggleAttribute('data-private', !hidden);
     mask(!hidden);
@@ -787,8 +800,9 @@ export const App: React.FC = () => {
           <React.Suspense fallback={<div className="py-10 text-center text-sm text-slate-500">Loading view…</div>}>
           <div key={activeTab} className="animate-viewIn">
           {activeTab === 'dashboard' && (
-            <DashboardView onEditTransaction={handleEditTransaction}
-              transactions={transactions}
+            <DashboardView add={handleOpenQuickAdd} recurring={recurringPayments} plans={plans}
+              viewMonth={month => { setPeriod(null); setSelectedMonth(month); goExpenses(); }} onEditTransaction={handleEditTransaction}
+              key={String(isSettingsOpen)} transactions={transactions}
               monthlyTarget={monthlyTarget}
               creditCards={creditCards}
               monthlyBalances={monthlyBalances}
@@ -803,7 +817,7 @@ export const App: React.FC = () => {
           )}
 
           {activeTab === 'expenses' && (
-            <ExpensesView
+            <ExpensesView add={handleOpenQuickAdd} reset={() => { setPeriod(null); setSelectedMonth('All'); }}
               transactions={transactions}
               recurringPayments={recurringPayments}
               selectedMonth={selectedMonth}

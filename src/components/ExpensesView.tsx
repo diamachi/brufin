@@ -33,6 +33,8 @@ interface Props {
   selectedMonth: string;
   onEditTransaction: (t: Transaction) => void;
   onDeleteTransaction: (id: string) => void;
+  add: () => void;
+  reset: () => void;
   onOpenAddRecurring: () => void;
   onPostRecurring: (rec: RecurringPayment) => void;
   onPostAllDueRecurring: () => void;
@@ -89,7 +91,7 @@ const ExpenseRow = React.memo(function ExpenseRow({
             e.stopPropagation();
             onDeleteTransaction(t.id);
           }}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:text-slate-500 dark:hover:text-rose-400 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+          className="min-h-11 min-w-11 grid place-items-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:text-slate-500 dark:hover:text-rose-400 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
           title="Delete"
           aria-label="Delete transaction"
         >
@@ -106,7 +108,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
   selectedMonth,
   onEditTransaction,
   onDeleteTransaction,
-  onOpenAddRecurring,
+  onOpenAddRecurring, add, reset,
   onPostRecurring,
   onPostAllDueRecurring,
   creditCards = [],
@@ -355,7 +357,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
               }`}
             >
               <Plus className="w-3 h-3" />
-              <span>{recurringPayments.length === 0 ? 'Add first bill' : 'New Bill'}</span>
+              <span>{recurringPayments.length === 0 ? 'Add recurring payment' : 'New Bill'}</span>
             </button>
           </div>
         </div>
@@ -505,12 +507,12 @@ const ExpensesViewComponent: React.FC<Props> = ({
           <div className="p-8 rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] text-center space-y-3">
             <EmptyArt kind="expense"/>
             <div>
-              <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">No expenses found</h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {searchQuery || categoryFilter !== 'All' || paymentModeFilter !== 'All'
-                  ? 'Try clearing the search or category filter.'
-                  : 'Tap the + button below to add an expense.'}
-              </p>
+              {transactions.some(t => t.type === 'Expense') || searchQuery || categoryFilter !== 'All' || paymentModeFilter !== 'All' || period
+                ? <><h4>No matches</h4><button className="bf-btn" onClick={() => {
+                  setSearchQuery(''); setCategoryFilter('All'); setPaymentModeFilter('All'); reset();
+                }}>Show all expenses</button></>
+                : <><p className="text-sm">Record a purchase to start your history.</p>
+                  <button className="bf-btn bf-main" onClick={add}>Add first expense</button></>}
             </div>
           </div>
         ) : (

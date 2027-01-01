@@ -803,3 +803,12 @@ html[data-private] :is(input[type=number],input[inputmode=decimal],input[inputmo
 @media(prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
 }
+.bf-input {
+  display:block; min-height:44px; padding:.5rem .75rem; margin-top:.3rem;
+  background:var(--brufin-surface-alt); border:1px solid var(--brufin-line); border-radius:.75rem;
+}
+.bf-panel input[type=checkbox] { width:1.25rem; height:1.25rem; margin:0; }
+.bf-settings [role=tab] { flex-shrink:0; }
+.bf-settings [role=tabpanel] { min-height:0; }
+.bf-decision, [role=dialog] { color:var(--brufin-on-dark,inherit); }
+html:not(.dark) .bf-decision, html:not(.dark) [role=dialog] { color:#342922; }

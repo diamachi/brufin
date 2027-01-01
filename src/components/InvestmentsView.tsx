@@ -162,7 +162,11 @@ const InvestmentsViewComponent: React.FC<Props> = ({
       </div>
 
       <div hidden={activeSubTab !== 'investments'} className="space-y-4">
-        <PortfolioOverview investments={investments} />
+        {investments.length ? <PortfolioOverview investments={investments} /> :
+          <section className="bf-panel text-center space-y-3">
+            <p>Track your first holding and its current value.</p>
+            <button className="bf-btn bf-main" onClick={() => handleOpenAddModal('mutual_fund')}>Add investment</button>
+          </section>}
         {groups.map(([type, title, action, Icon]) => {
           const items = investments.filter(item => item.type === type);
           return (

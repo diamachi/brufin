@@ -2,7 +2,7 @@
  * Owns the finance data and its persistence: loads slices from storage, keeps them in sync with
  * the storage layer, and exposes CRUD actions that write through to IndexedDB/localStorage.
  */
-import { getLocalDatabaseData } from '../utils/localDatabase';
+import { getLocalDatabaseData, saveLocalDatabaseSections } from '../utils/localDatabase';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Transaction,
@@ -85,11 +85,12 @@ export function useFinanceData(showToast: ToastFn) {
   }, [refreshFromDatabase]);
 
   const handleDeleteTransaction = useCallback(async (id: string) => {
+    if (loadTransactions() !== transactions) return showToast('Records changed. Review before deleting.');
     const position = transactions.findIndex(t => t.id === id);
     const deleted = transactions.find((t) => t.id === id);
     if (!deleted) return;
     const updated = transactions.filter((t) => t.id !== id);
-    if (!(await persistWrite(saveTransactions(updated)))) return;
+    if (!(await persistWrite(saveLocalDatabaseSections({ transactions: updated }, 'before-delete')))) return;
     setTransactions(updated);
     showToast('Transaction deleted', {
       label: 'Undo',
