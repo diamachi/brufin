@@ -129,12 +129,19 @@ try {
   console.log('Automated five saves, four control clicks plus amount fill, median ms',times.sort((a,b)=>a-b)[2]);
   for (const width of [320, 360, 412, 1024, viewport.width]) {
     await page.setViewportSize({width,height:viewport.height});
-    const month = await page.locator('[data-tour=month-filter]').boundingBox();
-    const label = await page.locator('.bf-month-label').boundingBox();
-    const header = await page.locator('.app-header-grid').boundingBox();
-    assert.ok(Math.abs(month.x + month.width/2 - (header.x + header.width/2)) < 2);
-    assert.ok(Math.abs(label.x + label.width/2 - (month.x + month.width/2)) < 1);
-    assert.ok(Math.abs(label.y + label.height/2 - (month.y + month.height/2)) < 1);
+    const centers = await page.locator('.app-header-grid').evaluate(async header => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const midpoint = el => {
+        const rect = el.getBoundingClientRect();
+        return { x:rect.left + rect.width/2, y:rect.top + rect.height/2 };
+      };
+      return [midpoint(header), midpoint(header.querySelector('.bf-month-trigger')), midpoint(header.querySelector('.bf-month-label'))];
+    });
+    console.log('Month centers',width,JSON.stringify(centers));
+    const [header,month,label] = centers;
+    assert.ok(Math.abs(month.x - header.x) < 1);
+    assert.ok(Math.abs(label.x - month.x) < 1);
+    assert.ok(Math.abs(label.y - month.y) < 1);
   }
   await button('Plan').click();
   await page.getByPlaceholder('Emergency fund').fill('Emergency fund');

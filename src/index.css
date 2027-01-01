@@ -866,7 +866,10 @@ html:not(.dark) .bf-decision, html:not(.dark) [role=dialog] { color:#342922; }
   .bf-entry-actions #another {min-height:34px}
   .bf-entry [role=dialog] {max-height:100%}
 }
-/* Equal space on both sides keeps the month centered in the screen and inside its pill. */
+/* The label and the trigger each use their own center, independent of side controls. */
+.app-header-grid {position:relative; min-height:44px}
+.bf-month {position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); width:max-content; z-index:1}
+.bf-actions {grid-column:3}
 .bf-month-trigger {
   position:relative; display:flex; align-items:center; justify-content:center;
   padding:0 2rem; min-height:44px; min-width:9rem; border-radius:999px;
@@ -899,7 +902,7 @@ html:not(.dark) .bf-decision, html:not(.dark) [role=dialog] { color:#342922; }
   .bf-actions button:nth-child(3) {grid-column:5}
   .bf-actions button:nth-child(4) {grid-column:6}
   .bf-actions [data-tour=settings] {grid-column:7}
-  .bf-month {grid-column:4; grid-row:1; width:100%}
+  .bf-month {width:clamp(94px,28vw,144px)}
   .bf-month-trigger {width:100%; min-width:0; font-size:clamp(12px,3.35vw,15px); padding:0}
   .bf-month-trigger svg {display:none}
 }
