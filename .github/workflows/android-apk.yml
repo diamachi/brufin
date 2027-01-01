@@ -118,6 +118,7 @@ jobs:
             echo "Missing release notes: $notes_file" >&2
             exit 1
           fi
-          gh release create "$GITHUB_REF_NAME" release-assets/app-release.apk \
-            --title "BruFin $GITHUB_REF_NAME" \
-            --notes-file "$notes_file"
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --title "BruFin $GITHUB_REF_NAME" --notes-file "$notes_file"
+          fi
+          gh release upload "$GITHUB_REF_NAME" release-assets/app-release.apk --clobber
