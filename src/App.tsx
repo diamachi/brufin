@@ -168,7 +168,7 @@ export const App: React.FC = () => {
     mask(!hidden);
     dismiss();
   }
-  const [tool, openTool] = useState<'search'|'plan'|''>('');
+  const [tool, openTool] = useState<'search'|''>('');
   const [activeTab, selectTab] = useState<ViewTab>('dashboard');
   const setActiveTab = useCallback((tab:ViewTab) => {
     openTool('');
@@ -179,7 +179,6 @@ export const App: React.FC = () => {
     window.scrollTo(0,0);
   };
   const [investSubTab, setInvestSubTab] = useState<InvestSubTab>('investments');
-  const [preferredGoal, setPreferredGoal] = useState('');
   const [preferredCard, prefer] = useState('');
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
@@ -743,7 +742,7 @@ export const App: React.FC = () => {
           onOpenHelp={handleOpenHelp}
           onTapCoffee={handleTapCoffee}
           diagnosticsExpanded={isDiagnosticsExpanded}
-          pageTitle={tool==='search'?'Search':tool==='plan'?'Plan':VIEW_TITLES[activeTab]}
+          pageTitle={tool==='search'?'Search':VIEW_TITLES[activeTab]}
         >
           {/* Compact diagnostics dropdown anchored to the BruFin logo */}
           {isDiagnosticsActive && (
@@ -793,11 +792,11 @@ export const App: React.FC = () => {
 
         {/* View Content */}
         <main
-          className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-7"
+          className="mx-auto w-full max-w-6xl flex-1 px-3 pb-[calc(7.5rem+2px+var(--app-safe-bottom))] pt-3 sm:pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-7"
         >
           <Privacy.Provider value={hidden}>
           <Range.Provider value={period}>
-          <WorkspaceTools setPeriod={setPeriod} month={selectedMonth} rows={transactions} edit={handleEditTransaction} contribute={id => { setPreferredGoal(id); handleOpenQuickAdd(); }}
+          <WorkspaceTools setPeriod={setPeriod} rows={transactions} edit={handleEditTransaction}
             tool={tool} open={switchTool}/>
           <div hidden={!!tool}>
           <React.Suspense fallback={<div className="py-10 text-center text-sm text-slate-500">Loading view…</div>}>
@@ -894,11 +893,10 @@ export const App: React.FC = () => {
       </div>
 
       {/* Modals */}
-      <QuickAddModal preferredGoal={preferredGoal} preferredCard={preferredCard} rows={transactions} plans={plans} onUpdateCreditCards={handleUpdateCreditCards}
+      <QuickAddModal preferredCard={preferredCard} rows={transactions} plans={plans} onUpdateCreditCards={handleUpdateCreditCards}
         isOpen={isQuickAddOpen}
         onClose={() => {
           prefer('');
-          setPreferredGoal('');
           setIsQuickAddOpen(false);
           setEditingTransaction(null);
         }}

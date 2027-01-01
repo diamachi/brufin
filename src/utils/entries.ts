@@ -55,14 +55,3 @@ export function totals(rows: Transaction[]) {
   }
   return { Income: income, Spending: spending, Savings: income - spending };
 }
-
-// A goal's saved field is the manually recorded opening amount. Linked expenses
-// stay in the ledger so edits, removals and Undo are reflected without a second write.
-export function contributions(rows: Transaction[]) {
-  const amounts = new Map<string, number>();
-  for (const row of rows) {
-    if (row.type !== 'Expense' || !row.goalId) continue;
-    amounts.set(row.goalId, (amounts.get(row.goalId) ?? 0) + Math.round(row.amount * 100));
-  }
-  return amounts;
-}

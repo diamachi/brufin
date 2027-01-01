@@ -28,7 +28,7 @@ interface Props {
 export function CardFace({ card, onEdit, onDelete }: Props) {
   const tone = cardTones.find(t => t.id === card.cardTone) ?? cardTones[0];
   return (
-    <div aria-live="polite" className="relative isolate space-y-3 overflow-hidden rounded-3xl bg-[var(--brufin-surface)] p-5 text-xs text-slate-600 shadow-sm dark:text-[var(--brufin-muted-on-dark)] sm:p-4">
+    <div aria-live="polite" className="relative isolate space-y-3 overflow-hidden rounded-3xl bg-[var(--brufin-surface)] p-3 text-xs text-slate-600 shadow-sm dark:text-[var(--brufin-muted-on-dark)] sm:p-4">
       <div aria-hidden="true" className={`pointer-events-none absolute inset-0 -z-10 m-0 rounded-[inherit] ${tone.style}`}>
         <div className="absolute inset-0 rounded-[inherit] border border-current opacity-60" />
         <svg viewBox="0 0 300 170" className="absolute right-0 top-12 w-[35%] max-w-[16rem] opacity-40 sm:top-9" fill="none" stroke="currentColor">

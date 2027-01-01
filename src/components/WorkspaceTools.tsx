@@ -1,12 +1,16 @@
 import { Range, periodLabel, type Period } from './Range';
 import { useMemo, useState, useContext } from 'react';
 import { ChevronDown, ChevronRight, ListFilter } from 'lucide-react';
-import { formatINR as money, formatDateLabel, formatMonthYearShort, getCurrentMonthKey } from '../utils/dateUtils';
+import { formatINR as money, formatDateLabel, formatMonthYearShort } from '../utils/dateUtils';
 import type { Transaction } from '../types';
 
 import { totals } from '../utils/entries';
-import { getLocalDatabaseData } from '../utils/localDatabase';
-import { Planning, shiftMonth } from './Planning';
+
+function shiftMonth(month: string, by: number) {
+  const [y, m] = month.split('-').map(Number);
+  const date = new Date(y, m - 1 + by, 1);
+  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+}
 
 export function Entries({ rows, edit }: { rows: Transaction[]; edit: (row: Transaction) => void }) {
   const [limit, setLimit] = useState(30);
@@ -208,20 +212,16 @@ function Explore({
 }
 
 export function WorkspaceTools({
-  month,
   rows,
   edit,
-  contribute,
   tool, open,
   setPeriod,
 }: {
   setPeriod: (period: Period | null) => void;
-  month: string;
   rows: Transaction[];
   edit: (row: Transaction) => void;
-  contribute: (goalId: string) => void;
   tool: string;
-  open:(tool: 'search'|'plan'|'')=>void;
+  open:(tool: 'search'|'')=>void;
 }) {
   const period = useContext(Range);
   return (
@@ -245,14 +245,6 @@ export function WorkspaceTools({
           }}
           rows={rows}
           edit={edit}
-        />
-      )}
-      {tool === 'plan' && (
-        <Planning
-          key={month}
-          initial={month === 'All' ? getCurrentMonthKey() : month}
-          data={getLocalDatabaseData()}
-          contribute={contribute}
         />
       )}
     </>

@@ -15,7 +15,7 @@ export interface CardActions {
 
 export async function removeCard(card: CreditCard, { plans, creditCards, onUpdateCreditCards }: CardActions) {
   if (plans.some(p => p.kind === 'bill' && p.cardId === card.id)) {
-    await decide('Review saved bill payments for ' + card.shortName + ' in Plan before removing this card.');
+    await decide('Review saved bill payments for ' + card.shortName + ' under Cards before removing this card.');
     return false;
   }
   if (!await decide(`Remove ${card.shortName} from your cards and expense payment options? Existing expenses will stay in your history.`, "Remove card")) return false;
@@ -62,7 +62,7 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
 
       if (editingCard) {
         if (stmtDayNum !== editingCard.statementDay && plans.some(p => p.kind === 'bill' && p.cardId === editingCard.id)
-            && !await decide('Changing the statement day changes cycle dates. Previously recorded payments stay under their original dates in Plan.', 'Change day')) return;
+            && !await decide('Changing the statement day changes cycle dates. Previously recorded payments stay under their original dates under Cards.', 'Change day')) return;
         const updated = creditCards.map((c) =>
           c.id === editingCard.id
             ? {
@@ -100,9 +100,9 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 p-4 flex items-center justify-center animate-fadeIn">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 p-3 sm:p-4 flex items-center justify-center animate-fadeIn">
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="card-editor-title" tabIndex={-1}
-        className="w-full max-w-md max-h-[88vh] overflow-y-auto my-auto bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-3xl shadow-2xl p-5 space-y-4"
+        className="w-full max-w-md max-h-[88vh] overflow-y-auto my-auto bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-3xl shadow-2xl p-3 sm:p-4 space-y-3"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] pb-3">

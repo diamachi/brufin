@@ -97,10 +97,10 @@ const METHOD_ICON_OPTIONS = [
 type SettingsSection = 'general' | 'budget' | 'payment' | 'cards' | 'data';
 
 const pages = [
-  { id: 'general', label: 'General', icon: Palette, detail: 'Appearance, privacy, dashboard and tour' },
-  { id: 'budget', label: 'Budget & categories', icon: Tag, detail: 'Monthly target, expenses and income' },
-  { id: 'payment', label: 'Payments & bills', icon: Landmark, detail: 'Recurring bills, UPI, bank accounts and cash' },
+  { id: 'payment', label: 'Payments & bills', icon: Landmark, detail: 'Payment methods, UPI, cash and recurring bills' },
   { id: 'cards', label: 'Credit cards', icon: CreditCard, detail: 'Limits, statements, due dates and archive' },
+  { id: 'budget', label: 'Budget & categories', icon: Tag, detail: 'Monthly target, expenses and income' },
+  { id: 'general', label: 'General', icon: Palette, detail: 'Appearance, privacy, dashboard and tour' },
   { id: 'data', label: 'Data & backups', icon: Database, detail: 'Export, import, recovery and reset' },
 ] as const;
 
@@ -145,7 +145,7 @@ export const SettingsModal: React.FC<Props> = ({
     initialAnchor === 'setup-payment' ? 'payment' : initialAnchor ? 'general' : null);
   const [query, search] = useState('');
   const results = pages.filter(page => !(browserDemoOnly && page.id === 'data') &&
-    (page.label + ' ' + page.detail + (page.id === 'general' ? ' theme scale vibrate haptics' : page.id === 'payment' ? ' payment methods subscriptions instalments schedules wallets' : '')).toLowerCase().includes(query.trim().toLowerCase()));
+    (page.label + ' ' + page.detail + (page.id === 'general' ? ' theme scale vibrate haptics' : page.id === 'payment' ? ' bank accounts subscriptions instalments schedules wallets' : '')).toLowerCase().includes(query.trim().toLowerCase()));
   const goBack = () => {
     if (!activeSection || initialAnchor === 'setup-payment') return onClose();
     setActiveSection(null);
@@ -338,7 +338,7 @@ export const SettingsModal: React.FC<Props> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="shrink-0 px-4 py-2 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface)]">
+        <div className="shrink-0 px-3 sm:px-4 py-2 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface)]">
           <div className="flex items-center space-x-2">
             {activeSection && initialAnchor !== 'setup-payment' && <button type="button" aria-label="Back to settings" className="grid w-11 place-items-center" onClick={goBack}>
               <ChevronRight className="rotate-180" size={20}/>
@@ -355,7 +355,7 @@ export const SettingsModal: React.FC<Props> = ({
           </button>
         </div>
 
-        <div ref={contentRef} tabIndex={-1} className="bf-settings-body min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 space-y-4 outline-none">
+        <div ref={contentRef} tabIndex={-1} className="bf-settings-body min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-3 outline-none">
           {!activeSection && <>
             <input type="search" className="bf-input w-full" aria-label="Search settings" placeholder="Search settings" value={query} onChange={e => search(e.target.value)}/>
             <nav aria-label="Settings pages" className="bf-pages">
@@ -387,7 +387,7 @@ export const SettingsModal: React.FC<Props> = ({
                 <p className="text-sm">Masking hides formatted amounts only. Use your device lock to restrict access.</p>
               </section>
               {/* Appearance */}
-              <div className="p-4 rounded-2xl bg-[var(--brufin-surface)] border border-[var(--brufin-line)] space-y-3 shadow-xs">
+              <div className="p-3 sm:p-4 rounded-2xl bg-[var(--brufin-surface)] border border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <div className="flex items-center gap-2">
                   {theme === 'dark' ? <Moon className="w-4 h-4 text-[var(--brufin-accent-ink)]" /> : <Sun className="w-4 h-4 text-[var(--brufin-accent-ink)]" />}
                   <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">Appearance</h3>
@@ -415,7 +415,7 @@ export const SettingsModal: React.FC<Props> = ({
               {!browserDemoOnly && !isDemoMode && <BackupPanel backups={backups} />}
 
               {/* Customization shortcuts */}
-              <div id="settings-customize" className="scroll-mt-4 p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+              <div id="settings-customize" className="scroll-mt-4 p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
                   <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">Make BruFin yours</h3>
@@ -495,7 +495,7 @@ export const SettingsModal: React.FC<Props> = ({
 
               {/* Guided Tour Replay */}
               {onStartTour && (
-                <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+                <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-2xl bg-[var(--brufin-accent-bg)] text-white shadow-sm">
@@ -548,7 +548,7 @@ export const SettingsModal: React.FC<Props> = ({
               )}
 
               {/* Color Palette */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+              <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <div className="flex items-center gap-2">
                   <Palette className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
                   <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">Color palette</h3>
@@ -570,7 +570,7 @@ export const SettingsModal: React.FC<Props> = ({
               </div>
 
               {/* Display & Text Size Scaling */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3.5 shadow-xs">
+              <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3.5 shadow-xs">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center space-x-2">
                     <Type className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
@@ -643,7 +643,7 @@ export const SettingsModal: React.FC<Props> = ({
               </div>
 
               {/* Monthly Balance Check-in Prompts Toggle */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between gap-3 shadow-xs">
+              <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between gap-3 shadow-xs">
                 <div className="space-y-0.5">
                   <div className="flex items-center space-x-2">
                     <Landmark className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
@@ -675,7 +675,7 @@ export const SettingsModal: React.FC<Props> = ({
               </div>
 
               {/* Storage & RAM Live Monitor Toggle */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+              <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <div className="flex items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <div className="flex items-center space-x-2">
@@ -727,7 +727,7 @@ export const SettingsModal: React.FC<Props> = ({
           {activeSection === 'budget' && (
             <>
               {/* Monthly Expense Target */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+              <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">
                   Monthly Budget Target
                 </h3>
@@ -757,7 +757,7 @@ export const SettingsModal: React.FC<Props> = ({
               </div>
 
               {/* Manage transaction categories */}
-              <div id="settings-categories" className="scroll-mt-4 p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+              <div id="settings-categories" className="scroll-mt-4 p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <Tag className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
@@ -879,34 +879,9 @@ export const SettingsModal: React.FC<Props> = ({
 
           {activeSection === 'payment' && (
             <>
-              {initialAnchor !== 'setup-payment' && <section id="settings-recurring" className="space-y-3">
-                <h3 className="text-base font-bold">Recurring bills</h3>
-                <p className="text-sm">Set up a schedule here. Record each payment in Expenses when you pay it.</p>
-                <button className="bf-btn bf-main w-full" onClick={() => openBill()}>Add recurring payment</button>
-                {recurringPayments.map(r => <article className="bf-panel" key={r.id}>
-                  <div className="flex flex-wrap justify-between gap-2 font-bold">
-                    <span>{r.name}</span><span>{formatINR(r.amount)}</span>
-                  </div>
-                  <p className="my-1">{r.category} · {r.paymentMode.replace('Credit Card - ', '')}</p>
-                  <p>{r.dueDay ? 'Due day ' + r.dueDay : 'Due day unset'} · {r.validTill || 'Ongoing'}</p>
-                  <div className="mt-3 flex justify-between border-t border-[var(--brufin-line)] pt-2">
-                    <button className="bf-btn" aria-label={'Edit ' + r.name} onClick={() => openBill(r)}>Edit bill</button>
-                    <button className="text-rose-700 dark:text-rose-300" aria-label={'Remove ' + r.name} onClick={() => handleDeleteRecurring(r)}>Remove</button>
-                  </div>
-                </article>)}
-              </section>}
-
-              {/* Manage Pre-Existing Payment Methods */}
-              <div id="settings-payment-methods" className="scroll-mt-4 p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">
-                      Payment Methods
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      UPI, cash, Sodexo, or any channel you use. <button type="button" className="font-semibold underline" onClick={() => goToSection('cards')}>Manage credit cards</button>
-                    </p>
-                  </div>
+              <div id="settings-payment-methods" className="scroll-mt-4 p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-base font-bold">Payment methods</h3>
                   <button
                     onClick={() => setShowAddPaymentMethod(!showAddPaymentMethod)}
                     className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
@@ -941,7 +916,7 @@ export const SettingsModal: React.FC<Props> = ({
                       <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                         Icon Type
                       </label>
-                      <div className="grid grid-cols-3 gap-1.5">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         {METHOD_ICON_OPTIONS.map((opt) => (
                           <button
                             key={opt.label}
@@ -973,7 +948,7 @@ export const SettingsModal: React.FC<Props> = ({
                 )}
 
                 {/* List of active payment methods */}
-                <div className="space-y-1.5 pt-1">
+                <div className="divide-y divide-[var(--brufin-line)]">
                   {paymentMethods.length === 0 && (
                     <p className="rounded-xl border border-dashed border-[var(--brufin-line)] p-3 text-center text-xs text-slate-500 dark:border-[var(--brufin-line)] dark:text-slate-400">
                       No payment methods yet. Use <strong>Add method</strong> above to create your first one.
@@ -982,10 +957,10 @@ export const SettingsModal: React.FC<Props> = ({
                   {paymentMethods.map((pm) => (
                     <div
                       key={pm.id}
-                      className="p-2.5 rounded-xl bg-white dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between transition-colors"
+                      className="flex items-center justify-between gap-2 py-1"
                     >
-                      <div className="flex items-center space-x-2.5">
-                        <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-[var(--brufin-surface-alt)] text-slate-600 dark:text-slate-300 flex items-center justify-center">
+                      <div className="flex min-w-0 items-center gap-3 [overflow-wrap:anywhere]">
+                        <div className="shrink-0 w-7 h-7 rounded-lg bg-slate-100 dark:bg-[var(--brufin-surface-alt)] text-slate-600 dark:text-slate-300 flex items-center justify-center">
                           <CategoryIcon name={pm.icon || 'CreditCard'} className="w-4 h-4" />
                         </div>
                         <div>
@@ -1000,7 +975,7 @@ export const SettingsModal: React.FC<Props> = ({
 
                       <button
                         onClick={() => handleDeletePaymentMethod(pm.id, pm.name)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                        className="grid w-11 shrink-0 place-items-center rounded-lg text-slate-400 hover:text-rose-500"
                         title={`Remove ${pm.name}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1009,24 +984,43 @@ export const SettingsModal: React.FC<Props> = ({
                   ))}
                 </div>
 
-                <div className="flex justify-end pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-x-2">
+                  <button className="font-semibold text-[var(--brufin-accent-ink)]" onClick={() => goToSection('cards')}>Manage credit cards</button>
                   <button
                     type="button"
                     onClick={handleResetDefaultPaymentMethods}
                     className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1 transition-colors"
                   >
                     <RotateCcw className="w-3 h-3" />
-                    <span>Reset Default Methods</span>
+                    <span>Reset defaults</span>
                   </button>
                 </div>
               </div>
 
+              {initialAnchor !== 'setup-payment' && (
+                <section id="settings-recurring" className="bf-panel scroll-mt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="!mb-0">Recurring bills</h3>
+                    <button className="bf-btn bf-main shrink-0" aria-label="Add recurring payment" onClick={() => openBill()}>Add bill</button>
+                  </div>
+                  {recurringPayments.map(r => (
+                    <article key={r.id} className="mt-2 flex items-center gap-1 border-t border-[var(--brufin-line)] pt-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap gap-x-2 font-bold"><span>{r.name}</span><span>{formatINR(r.amount)}</span></div>
+                        <p>{r.dueDay ? 'Due day ' + r.dueDay : 'Due day unset'} · {r.paymentMode.replace('Credit Card - ', '')}{r.validTill && ' · Until ' + r.validTill}</p>
+                      </div>
+                      <button className="min-w-11 font-semibold text-[var(--brufin-accent-ink)]" aria-label={'Edit ' + r.name} onClick={() => openBill(r)}>Edit</button>
+                      <button className="grid w-11 shrink-0 place-items-center rounded-lg text-rose-700 dark:text-rose-300" aria-label={'Remove ' + r.name} onClick={() => handleDeleteRecurring(r)}><Trash2 size={16}/></button>
+                    </article>
+                  ))}
+                </section>
+              )}
             </>
           )}
           {!browserDemoOnly && activeSection === 'data' && (
             <>
               {/* Demo Mode & Database State */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+              <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">
@@ -1109,7 +1103,7 @@ export const SettingsModal: React.FC<Props> = ({
               </div>
 
               {/* Delete Data */}
-              <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-500/20 space-y-2">
+              <div className="p-3 sm:p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-500/20 space-y-2">
                 <h3 className="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
                   <Trash2 className="w-4 h-4" />
                   <span>Delete All Personal Data</span>

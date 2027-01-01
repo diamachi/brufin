@@ -20,7 +20,7 @@ import { CardPicker } from './CardPicker';
 import { CardFace } from './CardFace';
 
 
-import { PayBill } from './Planning';
+import { PayBill, CardPayments } from './CardPayments';
 interface Props {
   addExpense: (name: string) => void;
   plans: import('../types').Plan[];
@@ -173,13 +173,14 @@ const CreditCardsViewComponent: React.FC<Props> = ({
               <PayBill due={paymentDue(activeCard.cycleEnd, activeCard.dueDay)} key={activeCard.id+activeCard.cycleEnd}
                 plans={plans} cardId={activeCard.id} statement={activeCard.cycleEnd} spent={activeCard.spent}/>
             </div>
+            <CardPayments key={activeCard.id} cardId={activeCard.id} plans={plans} />
           </section>
         )
       )}
 
       {/* 4. Filtered Transactions for this single active card */}
       {activeCard && (
-        <div className="p-5 rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm space-y-3">
+        <div className="p-3 sm:p-4 rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="min-w-0 break-words text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">
               {activeCard.shortName} Expenses

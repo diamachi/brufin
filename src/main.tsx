@@ -13,7 +13,7 @@ import { initializeLocalDatabase, loadDemoDataset } from './utils/storage';
 
 // Immediately initialize safe area insets for Android/mobile devices
 if (typeof window !== 'undefined') {
-  const isAndroid = /android/i.test(navigator.userAgent);
+  const isAndroid = Capacitor.getPlatform() === 'android';
   if (isAndroid) {
     const rootStyle = document.documentElement.style;
     if (!rootStyle.getPropertyValue('--safe-area-inset-top')) {

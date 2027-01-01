@@ -171,9 +171,9 @@ export const AddRecurringModal: React.FC<Props> = ({
   };
 
   return createPortal(
-    <div className="bf-bill fixed inset-0 z-50 overflow-y-auto bg-black/75 p-4 flex items-center justify-center animate-fadeIn">
+    <div className="bf-bill fixed inset-0 z-50 overflow-y-auto bg-black/75 p-3 sm:p-4 flex items-center justify-center animate-fadeIn">
       <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="bill-title" tabIndex={-1}
-        className="w-full max-w-md bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-3xl shadow-2xl p-5 space-y-4 max-h-[88dvh] overflow-y-auto my-auto"
+        className="w-full max-w-md bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-3xl shadow-2xl p-3 sm:p-4 space-y-3 max-h-[88dvh] overflow-y-auto my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

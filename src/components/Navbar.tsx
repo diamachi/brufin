@@ -2,13 +2,13 @@
  * Top navigation: selects the month, opens settings, changes theme, and toggles diagnostics through parent actions.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Settings, Calendar, ChevronDown, HelpCircle, Check, Eye, EyeOff, Search, Target } from 'lucide-react';
+import { Settings, Calendar, ChevronDown, HelpCircle, Check, Eye, EyeOff, Search } from 'lucide-react';
 import { version } from '../../package.json';
 import { formatMonthYear, formatMonthYearShort } from '../utils/dateUtils';
 
 interface Props {
   tool: string;
-  open: (tool:'plan'|'search'|'')=>void;
+  open: (tool:'search'|'')=>void;
   hide: boolean;
   toggle: ()=>void;
   selectedMonth: string;
@@ -93,8 +93,8 @@ const NavbarComponent: React.FC<Props> = ({
       <div
         className="px-2 sm:px-4"
         style={{
-          paddingTop: 'calc(var(--app-safe-top, 0px) + 0.625rem)',
-          paddingBottom: '0.625rem',
+          paddingTop: 'calc(var(--app-safe-top, 0px) + 0.5rem)',
+          paddingBottom: '0.5rem',
         }}
       >
         <div className="app-header-grid max-w-7xl mx-auto grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-0.5 sm:gap-2">
@@ -252,8 +252,6 @@ const NavbarComponent: React.FC<Props> = ({
         <div className="bf-actions flex items-center justify-self-end shrink-0">
           <button type="button" aria-expanded={tool==='search'} aria-label="Search all transactions" title="Search and date range"
             onClick={()=>open(tool==='search'?'':'search')}><Search size={18}/><span className="hidden xl:inline">Search</span></button>
-          <button type="button" aria-expanded={tool==='plan'} aria-label="Plan" title="Savings goals and net worth"
-            onClick={()=>open(tool==='plan'?'':'plan')}><Target size={18}/><span className="hidden xl:inline">Plan</span></button>
           <button type="button" aria-label={hide?'Show amounts':'Hide amounts'} title={hide?'Show amounts':'Hide amounts'}
             aria-pressed={hide} onClick={toggle}>{hide?<EyeOff size={18}/>:<Eye size={18}/>}</button>
           {/* Page Help / Guide Button */}

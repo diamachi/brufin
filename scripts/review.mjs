@@ -109,10 +109,10 @@ try {
   await page.locator('#quick-add-payment-label').click();
   await card('Inline');
   assert.equal(await page.locator('#quick-add-amount').inputValue(),'451');
-  await page.locator('#another').click();
-  await page.waitForFunction(() => document.querySelector('#quick-add-amount')?.value === '');
-  await shot('narrow-repeat');
-  await button('Close transaction form').click();
+  assert.equal(await page.locator('#another').count(),0);
+  await shot('narrow-expense');
+  await page.locator('.bf-entry button[type=submit]').click();
+  await page.locator('#quick-add-amount').waitFor({state:'hidden'});
   await page.setViewportSize(viewport);
   const times = [];
   for (let i = 0; i < 5; i++) {
@@ -137,26 +137,39 @@ try {
       };
       return [midpoint(header), midpoint(header.querySelector('.bf-month-trigger')), midpoint(header.querySelector('.bf-month-label'))];
     });
+    if (width < 760) {
+      const gap = await page.locator('.bf-month-trigger').evaluate(el => {
+        const pill = el.getBoundingClientRect();
+        return Math.min(...Array.from(document.querySelectorAll('.bf-actions button'), b => {
+          const box = b.getBoundingClientRect();
+          return Math.max(box.left - pill.right, pill.left - box.right);
+        }));
+      });
+      assert.ok(gap >= 7, 'Month clearance ' + gap);
+      assert.ok(await page.locator('.bf-month-trigger > svg:last-child').isVisible());
+      await page.evaluate(() => {
+        document.documentElement.style.setProperty('--safe-area-inset-bottom','24px');
+        window.scrollTo({top:document.body.scrollHeight,behavior:'instant'});
+      });
+      const bottomGap = await page.evaluate(() => {
+        const content = document.querySelector('main .animate-viewIn');
+        const add = Array.from(document.querySelectorAll('[data-tour=quick-add]')).find(el => el.getBoundingClientRect().width);
+        return add.getBoundingClientRect().top - content.getBoundingClientRect().bottom;
+      });
+      console.log('Bottom clearance',width,bottomGap);
+      assert.ok(bottomGap >= 15);
+      await page.evaluate(() => {
+        document.documentElement.style.removeProperty('--safe-area-inset-bottom');
+        window.scrollTo({top:0,behavior:'instant'});
+      });
+    }
     console.log('Month centers',width,JSON.stringify(centers));
     const [header,month,label] = centers;
     assert.ok(Math.abs(month.x - header.x) < 1);
     assert.ok(Math.abs(label.x - month.x) < 1);
     assert.ok(Math.abs(label.y - month.y) < 1);
   }
-  await button('Plan').click();
-  await page.getByPlaceholder('Emergency fund').fill('Emergency fund');
-  await page.locator('input[name=target]').fill('5000');
-  await button('Add goal').click();
-  await button('Add expense to Emergency fund').click();
-  await page.locator('#quick-add-amount').fill('350');
-  await page.locator('.bf-entry button[type=submit]').first().click();
-  const progress = page.getByRole('progressbar',{name:'Emergency fund'});
-  await page.waitForFunction(() => document.querySelector('progress[aria-label="Emergency fund"]')?.value === 350);
-  await shot('goal-contribution');
-  await button('Undo').click();
-  await page.getByText('Entry removed').waitFor();
-  assert.equal(await progress.getAttribute('value'),'0');
-  await button('Plan').click();
+  assert.equal(await button('Plan').count(),0);
   await page.locator('[data-tour=settings]:visible').first().click();
   await page.locator('#settings-tab-payment').waitFor();
   await shot('settings-list');
@@ -167,12 +180,17 @@ try {
   await check.check();
   await button('Back to settings').click();
   await page.locator('#settings-tab-payment').click();
-  await page.locator('.bf-settings').getByText('Add recurring payment').click();
+  const method = await button('Add method').boundingBox();
+  const bill = await button('Add recurring payment').boundingBox();
+  assert.ok(method.y < bill.y);
+  await shot('payment-methods');
+  await button('Add recurring payment').click();
   await button('Split over months').waitFor();
   await page.getByLabel('Due day of month').waitFor();
   await page.getByLabel('Bill name',{exact:true}).fill('Broadband');
   await page.getByLabel('Monthly amount',{exact:true}).fill('499');
   await button('Save bill').click();
+  await shot('recurring-row');
   await button('Edit Broadband').click();
   await page.getByLabel('Monthly amount',{exact:true}).fill('599');
   await button('Save changes').click();
