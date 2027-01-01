@@ -4,7 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from server import app
 
@@ -99,3 +99,79 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(state['revision'], 1)
         self.assertEqual(state['data']['paymentMethods'], [])
         self.assertEqual(self.post(1, 'incomplete')[0], 200)
+
+    def call_api(self, path, method="GET", token="test-only", payload=None, client=None, platform="web"):
+        handler = object.__new__(app.BruFinHandler)
+        handler.path = path
+        handler.headers = {"Authorization": "Bearer " + token} if token else {}
+        if client:
+            handler.headers.update({"X-BruFin-Client-Id": client, "X-BruFin-Platform": platform})
+        if payload is not None:
+            body = json.dumps(payload).encode()
+            handler.headers["Content-Length"] = str(len(body))
+            handler.rfile = io.BytesIO(body)
+        with patch.object(app, "json_response") as reply:
+            (handler.do_GET if method == "GET" else handler.do_POST)()
+            return reply.call_args.args[1:]
+
+    def test_three_clients_share_transactions_and_pairing_codes_are_single_use(self):
+        for client, platform in (("phone-android", "android"), ("phone-ios", "ios"), ("laptop", "web")):
+            self.assertEqual(self.call_api("/api/pairing", "POST", token="")[0], 401)
+            status, invitation = self.call_api("/api/pairing", "POST")
+            self.assertEqual(status, 200)
+            status, credentials = self.call_api("/api/pairing/exchange", "POST", token="", payload={"code": invitation["code"]})
+            self.assertEqual(status, 200)
+            self.assertEqual(credentials["token"], "test-only")
+            self.assertEqual(self.call_api("/api/pairing/exchange", "POST", token="", payload={"code": invitation["code"]})[0], 401)
+            self.assertEqual(self.call_api("/api/state", client=client, platform=platform)[0], 200)
+
+        def transaction(id):
+            return dict(id=id, amount=50, type="Expense", category="Food", paymentMode="Cash",
+                        description=id, date="2027-01-01")
+
+        self.data["transactions"] = [transaction("android")]
+        self.assertEqual(self.call_api("/api/state", "POST", payload=dict(baseRevision=0, mutationId="a", data=self.data), client="phone-android", platform="android")[0], 200)
+        _, state = self.call_api("/api/state", client="phone-ios", platform="ios")
+        self.assertEqual(state["data"]["transactions"], self.data["transactions"])
+        self.data["transactions"].append(transaction("iphone"))
+        self.assertEqual(self.call_api("/api/state", "POST", payload=dict(baseRevision=0, mutationId="b", data=self.data), client="phone-ios", platform="ios")[0], 409)
+        self.assertEqual(self.call_api("/api/state", "POST", payload=dict(baseRevision=state["revision"], mutationId="b", data=self.data), client="phone-ios", platform="ios")[0], 200)
+        _, state = self.call_api("/api/state", client="laptop")
+        self.assertEqual({row["id"] for row in state["data"]["transactions"]}, {"android", "iphone"})
+        _, devices = self.call_api("/api/devices")
+        self.assertEqual({d["platform"] for d in devices["devices"]}, {"android", "ios", "web"})
+        self.assertEqual(self.call_api("/api/devices", token="")[0], 401)
+
+    def test_server_only_and_web_mode_routes(self):
+        web = app.DATA_DIR / "web"
+        console = app.DATA_DIR / "console"
+        for folder, body in ((web, "Finance app"), (console, "Sync console")):
+            folder.mkdir()
+            (folder / "index.html").write_text(body, encoding="utf-8")
+        handler = object.__new__(app.BruFinHandler)
+        handler.send_response = Mock()
+        handler.send_header = Mock()
+        handler.end_headers = Mock()
+        handler.send_error = Mock()
+        with patch.multiple(app, MODE="server", WEB_DIR=web, CONSOLE_DIR=console):
+            handler.wfile = io.BytesIO()
+            handler.serve_ui("/")
+            handler.send_response.assert_called_with(302)
+            handler.send_header.assert_any_call("Location", "/server/")
+            handler.serve_ui("/server/")
+            self.assertEqual(handler.wfile.getvalue(), b"Sync console")
+            handler.serve_ui("/assets/web.js")
+            handler.send_error.assert_called_with(404)
+            handler.serve_ui("/server/../web/index.html")
+            handler.send_error.assert_called_with(404)
+            status, health = self.call_api("/api/health", token="")
+            self.assertEqual(status, 200)
+            self.assertEqual(health["mode"], "server")
+            self.assertEqual(health["version"], app.VERSION)
+        with patch.multiple(app, MODE="web", WEB_DIR=web, CONSOLE_DIR=console):
+            handler.wfile = io.BytesIO()
+            handler.serve_ui("/")
+            self.assertEqual(handler.wfile.getvalue(), b"Finance app")
+            handler.wfile = io.BytesIO()
+            handler.serve_ui("/server/")
+            self.assertEqual(handler.wfile.getvalue(), b"Sync console")

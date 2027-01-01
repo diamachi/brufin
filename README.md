@@ -67,7 +67,7 @@ All screenshots use BruFin's built-in sample data, which you can load from the f
 | **Categories** | Add, remove, and restore default income and expense categories in Settings, or add a new category right inside the transaction form. Existing transactions keep their saved category label. |
 | **Payment methods** | Use the defaults (UPI, cash, debit card, net banking) or add your own channel — Sodexo, cheque, forex card, and so on — from Settings or the transaction form. |
 | **Data tools** | Export JSON backups or transaction CSVs; import backups; preview older BruFin exports and restore only new transactions. |
-| **Self-hosting** | Run the web dashboard and private SQLite API with Docker Compose; pair Android phones by scanning a short-lived QR shown by the connected server dashboard, then sync offline edits. |
+| **Self-hosting** | Run a dedicated sync console and private SQLite API with Docker Compose. Pair Android by QR, or iPhone and web by one-time invitation. Enable web mode for the finance dashboard. |
 | **Personalization** | Switch between light/dark modes and BruFin/monochrome palettes, pick a discrete display size with instant undo/reset, and optionally show storage and memory diagnostics. |
 | **Guided tour** | First-run coach marks point out the budget card, month picker, quick add, navigation, and settings, and the final step can jump straight to the customization shortcuts. Replay it from Settings → General, or switch on "Show on next launch" to see it when BruFin opens again. |
 | **Demo mode** | Explore with sample records, then clear them and begin with an empty local database. |
@@ -85,7 +85,7 @@ By default, BruFin works locally without an account or server. Financial records
 
 ## Get BruFin
 
-The current release is **v0.9.5** (`versionCode` 23).
+The current release is **v0.9.6** (`versionCode` 24).
 
 | Platform | How to get it |
 | --- | --- |
@@ -93,7 +93,7 @@ The current release is **v0.9.5** (`versionCode` 23).
 | **iOS (web app)** | Open [diamachi.github.io/brufin](https://diamachi.github.io/brufin/) on your iPhone, tap **For iOS · Add to Home Screen**, and follow the Safari guide. It runs as an installed PWA with data stored on your iPhone. |
 | **Web demo** | Try the browser demo at [diamachi.github.io/brufin/app](https://diamachi.github.io/brufin/app/). The hosted browser demo keeps changes in memory until refresh or close. It never opens the installed database or syncs. Install the PWA or Android app to start with your own records. |
 | **Web (development)** | Run from source with `npm run dev` — see [Run on the web](#run-on-the-web). |
-| **Web (self-hosted)** | Run the Docker image on a homelab — see [Self-hosting](#self-hosting). |
+| **Web (self-hosted)** | Run the Docker image on a homelab with `BRUFIN_MODE=web` — see [Self-hosting](#self-hosting). |
 
 ### Updating the web app
 
@@ -184,7 +184,7 @@ Configure `BRUFIN_RELEASE_KEYSTORE_FILE`, `BRUFIN_RELEASE_KEYSTORE_PASSWORD`, `B
 
 ## Self-hosting
 
-The Docker Compose deployment serves the BruFin dashboard and API on host port `8780` by default, with SQLite data persisted in `./data/`. Set `BRUFIN_HTTP_PORT` in `.env` to use another available host port; the container's internal API port remains `8080`.
+The Docker Compose deployment serves the dedicated BruFin Server sync console and API on host port `8780` by default, with SQLite data persisted in `./data/`. Set `BRUFIN_HTTP_PORT` in `.env` to use another available host port; the container's internal API port remains `8080`.
 
 ```bash
 cp .env.example .env
@@ -192,9 +192,11 @@ docker compose up -d --build
 docker compose exec brufin cat /data/api-token
 ```
 
-The container runs as an unprivileged `brufin` user (UID 1000) at runtime. On startup, the container entrypoint automatically fixes ownership of `/data` before dropping privileges, so both the `./data` bind mount and older `brufin-data` volumes work without a manual `chown`. The current release image is `diamachi/brufin:v0.9.5` (also published at `ghcr.io/diamachi/brufin:v0.9.5`).
+The container runs as an unprivileged `brufin` user (UID 1000) at runtime. On startup, the container entrypoint automatically fixes ownership of `/data` before dropping privileges, so both the `./data` bind mount and older `brufin-data` volumes work without a manual `chown`. The current release image is `diamachi/brufin:v0.9.6` (also published at `ghcr.io/diamachi/brufin:v0.9.6`).
 
-The server creates a private token in its data volume. Retrieve it in the container console or with `docker compose exec brufin cat /data/api-token`. Open BruFin over HTTPS or on a trusted private network. Choose **Use my server with seamless sync**, enter the token and select **Use server data** for a new client. Back up an existing client before replacing its records. Once connected, show the phone pairing QR in **Settings → Sync & data**.
+The server creates a private token in its data volume. Retrieve it with `docker compose exec brufin cat /data/api-token` or from the Portainer container console. Open the dedicated console, unlock it, and generate a fresh pairing invitation for each client: scan on Android or paste into Settings → Sync & data on the installed iPhone PWA or web app. Select **Use server data** to join a populated server.
+
+Set `BRUFIN_MODE=web` to restore the full dashboard at the Docker root; the console is then at `/server/`. Keep the same data volume when switching. Android, iPhone and web clients share one dataset (not separate user accounts). For the HTTPS-hosted PWA, use [Tailscale Serve or an existing HTTPS domain](SELF_HOSTING.md#iphone-and-hosted-web-https-without-buying-a-domain); no purchased domain is required with Tailscale.
 
 New Compose deployments require the token by default. Existing stacks with `BRUFIN_ALLOW_FIRST_RUN_PAIRING=true` keep their explicit choice. This optional setting lets the first visitor claim an empty server. Only enable it temporarily on a network you control. Keep your token private. It grants full read and write access to this single-user server. Use the final server URL directly because sync requests reject redirects.
 
@@ -216,7 +218,7 @@ Replace the server container while keeping its existing data storage attached. N
 
 **Portainer**
 
-1. Change only `BRUFIN_IMAGE` in the stack's environment variables to the new tag, for example `diamachi/brufin:v0.9.5` (or `ghcr.io/diamachi/brufin:v0.9.5`). If it is unset, the stack follows `diamachi/brufin:latest`.
+1. Change only `BRUFIN_IMAGE` in the stack's environment variables to the new tag, for example `diamachi/brufin:v0.9.6` (or `ghcr.io/diamachi/brufin:v0.9.6`). If it is unset, the stack follows `diamachi/brufin:latest`.
 2. Redeploy with **Re-pull image and redeploy**, keeping the existing `brufin-data` volume selected. The Compose file does not need editing.
 
 **Docker Compose from source**
@@ -302,7 +304,7 @@ GitHub Actions checks the project and builds a debug APK on pushes and pull requ
 
 Use `npm run release:prepare -- X.Y.Z` with a higher version to update package metadata, Android version and build number, and Docker examples together. Add the matching release notes and in-app highlights. Run `npm test` before tagging. The release test checks for mismatches, including the GitHub release tag.
 
-Pushing a version tag such as `v0.9.5` runs the release workflow, which builds and publishes a release-signed APK when GitHub Actions is available. To build locally instead, set the four `BRUFIN_RELEASE_*` variables from your private `android/signing/local.env`, then run `./gradlew --no-daemon assembleRelease` from `android/`. The signed APK is written to `android/app/build/outputs/apk/release/app-release.apk`; upload it to the GitHub release page with the matching release notes.
+Pushing a version tag such as `v0.9.6` runs the release workflow, which builds and publishes a release-signed APK when GitHub Actions is available. To build locally instead, set the four `BRUFIN_RELEASE_*` variables from your private `android/signing/local.env`, then run `./gradlew --no-daemon assembleRelease` from `android/`. The signed APK is written to `android/app/build/outputs/apk/release/app-release.apk`; upload it to the GitHub release page with the matching release notes.
 
 The Docker workflow publishes `ghcr.io/diamachi/brufin` on every tag push and mirrors `diamachi/brufin` on Docker Hub when `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` repository secrets are configured.
 

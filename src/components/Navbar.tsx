@@ -3,6 +3,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Settings, Calendar, ChevronDown, HelpCircle, Check, Eye, EyeOff, Search, CalendarRange } from 'lucide-react';
+import { version } from '../../package.json';
 import { formatMonthYear, formatMonthYearShort } from '../utils/dateUtils';
 
 interface Props {
@@ -140,6 +141,7 @@ const NavbarComponent: React.FC<Props> = ({
                   <span className={syncState === 'local' ? '' : 'hidden sm:inline'}>{syncLabel}</span>
                 </button>
               </div>
+              <span className="block text-[10px] leading-tight text-slate-500 dark:text-slate-400">v{version}</span>
             </div>
 
             {children && (
