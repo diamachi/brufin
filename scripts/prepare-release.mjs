@@ -20,7 +20,7 @@ for (const path of ['package.json', 'package-lock.json']) {
 }
 files.set(gradlePath, gradle.replace(`versionCode ${code}`, `versionCode ${code + 1}`)
   .replace(`versionName "${previous}"`, `versionName "${next}"`));
-for (const path of ['README.md', 'SELF_HOSTING.md', 'landing/index.html']) {
+for (const path of ['README.md', 'landing/index.html']) {
   const original = read(path);
   if (!original.includes('v' + previous)) throw Error('Check version in ' + path);
   files.set(path, original.replaceAll('v' + previous, 'v' + next)

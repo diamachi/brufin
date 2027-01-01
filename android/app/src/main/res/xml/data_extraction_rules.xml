@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Use explicit file exports for migration. Do not carry over WebView sessions or sync credentials. -->
+<!-- Use explicit file exports for migration. Do not carry over WebView sessions. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />

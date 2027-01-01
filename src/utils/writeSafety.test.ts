@@ -64,14 +64,3 @@ it('keeps legacy storage intact if migration fails', async () => {
   await expect(db.initializeLocalDatabase()).rejects.toThrow();
   expect(removeItem).not.toHaveBeenCalled();
 });
-
-it('keeps the old records and sync base if conflict metadata cannot be saved', async () => {
-  const db = await import('./localDatabase');
-  await db.initializeLocalDatabase();
-  await db.saveLocalDatabaseSections({ transactions: [coffee] }, { base: 1 });
-  await expect(db.replaceLocalDatabaseData({ ...db.getLocalDatabaseData(), transactions: [] },
-    { base: 2, conflicts: [() => false] })).rejects.toThrow();
-  expect(await db.loadSyncMetadata('base')).toBe(1);
-  expect(db.getLocalDatabaseData().transactions).toEqual([coffee]);
-  await db.verifyLocalDatabase();
-});

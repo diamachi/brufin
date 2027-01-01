@@ -18,8 +18,6 @@ interface Props {
   onOpenHelp?: () => void;
   onTapCoffee?: () => void;
   diagnosticsExpanded?: boolean;
-  syncLabel?: string;
-  syncState?: 'local' | 'setup' | 'syncing' | 'connected' | 'offline' | 'conflict';
   pageTitle?: string;
   children?: React.ReactNode;
 }
@@ -50,8 +48,6 @@ const NavbarComponent: React.FC<Props> = ({
   onOpenHelp,
   onTapCoffee,
   diagnosticsExpanded = false,
-  syncLabel = 'Local',
-  syncState = 'local',
   pageTitle,
   children,
 }) => {
@@ -128,18 +124,6 @@ const NavbarComponent: React.FC<Props> = ({
                 <span className="hidden sm:inline text-base sm:text-lg font-black leading-none tracking-tight text-slate-900 dark:text-[var(--brufin-on-dark)] shrink-0">
                   BruFin
                 </span>
-                <button
-                  type="button"
-                  onClick={onOpenSettings}
-                  aria-label={`Server sync status: ${syncLabel}. Open settings.`}
-                  className={`${syncState === 'local' ? 'hidden sm:inline-flex' : 'inline-flex'} items-center px-1.5 py-0.5 rounded-full text-xs font-semibold border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] hover:ring-2 hover:ring-[var(--brufin-accent-ink)]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brufin-accent-ink)]/50 ${
-                  syncState === 'connected' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' :
-                  syncState === 'offline' || syncState === 'conflict' ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300' :
-                  'bg-[var(--brufin-accent-soft)] dark:bg-[var(--brufin-accent-active)]/15 text-[var(--brufin-accent-ink)]'
-                }`} title={`Server sync: ${syncLabel}`}>
-                  <span className={`w-1.5 h-1.5 rounded-full mr-1 ${syncState === 'connected' ? 'bg-emerald-500' : syncState === 'syncing' ? 'bg-amber-500 animate-pulse' : syncState === 'offline' || syncState === 'conflict' ? 'bg-amber-500' : 'bg-[var(--brufin-accent-bg)]'}`} />
-                  <span className={syncState === 'local' ? '' : 'hidden sm:inline'}>{syncLabel}</span>
-                </button>
               </div>
               <span className="block text-[10px] leading-tight text-slate-500 dark:text-slate-400">v{version}</span>
             </div>

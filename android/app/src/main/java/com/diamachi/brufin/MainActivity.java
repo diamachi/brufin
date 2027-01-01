@@ -3,7 +3,6 @@ package com.diamachi.brufin;
 
 import android.os.Bundle;
 import android.webkit.WebView;
-import android.webkit.WebSettings;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -14,13 +13,6 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(BackupDocumentPlugin.class);
         super.onCreate(savedInstanceState);
-
-        // BruFin lets users opt into HTTP for a trusted private LAN/VPN server.
-        // The app displays an explicit warning because HTTP does not protect sync data in transit.
-        WebView bridgeWebView = getBridge() != null ? getBridge().getWebView() : null;
-        if (bridgeWebView != null) {
-            bridgeWebView.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        }
 
         // Listen for system bars and cutout insets and pass exact DP values into CSS
         ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), (v, insets) -> {

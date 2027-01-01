@@ -14,11 +14,10 @@ export default defineConfig({
     {
       name: 'brufin-web-version',
       transformIndexHtml() {
-        // The self-hosted server sets its own headers. Android injects its native bridge.
         if (process.env.VITE_HOSTED_DEMO_ONLY !== 'true') return [];
         return [{ tag: 'meta', attrs: {
           'http-equiv': 'Content-Security-Policy',
-          content: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: http:; object-src 'none'; base-uri 'none'; form-action 'none'",
+          content: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
         }, injectTo: 'head-prepend' }];
       },
       generateBundle(_, bundle) {

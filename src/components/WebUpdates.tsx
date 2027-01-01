@@ -45,10 +45,12 @@ export function UpdateSettings({ update }: { update: WebUpdate }) {
 }
 
 const highlights: Record<string, string[]> = {
+  '0.9.7': [
+    'Records now stay on this device. Use Save backup in Settings to move a copy to another phone.',
+    'With local copies enabled, find your previous ledger under Settings → Data → Recovery history after an update.',
+  ],
   '0.9.6': [
-    'Docker now opens a dedicated sync console by default. Enable web mode to keep the finance dashboard.',
-    'Pair Android by scanning a QR, or paste a one-time pairing invitation on iPhone and web.',
-    'The app and server display their release versions.',
+    'You can now see the app version in the header and settings.',
   ],
   '0.9.5': [
     'Tap a slice in the expense chart to see transactions. Scroll the top three categories to see more.',
@@ -59,16 +61,14 @@ const highlights: Record<string, string[]> = {
     'Open Plan in the header for your payment calendar, savings goals and monthly net worth snapshots.',
     'Search across dates, copy entries and undo changes. Tap a spending category to see its transactions.',
     'Track card payments and simulate lump sums or extra monthly loan payments without changing your actual balance.',
-    'Self-hosting? Update your server before syncing new planning records. Save a JSON backup first.',
   ],
   '0.9.3': [
     'Expense and income histories open in batches of 100. Search and totals still cover all matching entries.',
     'Android system backups are disabled. Use Save backup before uninstalling or switching phones.',
-    'New self-hosted servers require the server token by default. Existing connections stay paired.',
   ],
   '0.9.2': [
     'Use Save backup in Settings to keep a private JSON file. Weekly reminders appear when you have changes.',
-    'Find automatic local copies and restore options under Settings → Sync & data.',
+    'Find automatic local copies and restore options under Settings → Data.',
   ],
   '0.9.1': [
     'BruFin now lets you know when a web update is ready. Finish your edits and choose when to reload.',

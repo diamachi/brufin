@@ -6,7 +6,7 @@ afterEach(() => {
   vi.resetModules();
 });
 
-it('keeps hosted demo edits in memory and ignores persistent data and sync', async () => {
+it('keeps hosted demo edits in memory and ignores persistent data', async () => {
   vi.stubEnv('VITE_HOSTED_DEMO_ONLY', 'true');
   const open = vi.fn();
   const getItem = vi.fn();
@@ -20,9 +20,6 @@ it('keeps hosted demo edits in memory and ignores persistent data and sync', asy
     return app;
   };
   const demo = await boot();
-  const sync = await import('./serverSync');
-  expect(sync.getServerSyncConfig()).toBeNull();
-  await expect(sync.configureServerSync('https://example.invalid', 'test', 'device')).rejects.toThrow('unavailable');
   const rows = demo.loadTransactions();
   await demo.saveTransactions([{ ...rows[0], id: 'temporary' }, ...rows]);
   expect(demo.loadTransactions()).toHaveLength(rows.length + 1);

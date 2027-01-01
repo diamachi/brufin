@@ -52,7 +52,7 @@ const DesktopNavComponent: React.FC<Props> = ({ activeTab, onTabChange, onOpenQu
     </nav>
     <div className="mt-auto rounded-2xl border border-[var(--brufin-line)] bg-white/80 p-3 dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface)]">
       <p className="text-xs font-bold text-slate-700 dark:text-slate-200">Private by design</p>
-      <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">Your records stay on this device or your BruFin server.</p>
+      <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">Your records stay on this device.</p>
       <div className="mt-2 flex flex-col border-t border-[var(--brufin-line)] pt-1.5">
         <button onClick={onOpenSettings} data-tour="settings" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-xs font-semibold text-slate-500 transition hover:bg-[var(--brufin-warm-soft)] hover:text-[var(--brufin-accent-ink)] dark:text-slate-400">
           <Settings className="h-3.5 w-3.5" /> Settings

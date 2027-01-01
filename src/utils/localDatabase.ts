@@ -1,3 +1,4 @@
+import { version } from '../../package.json';
 import { getTodayDateString } from './dateUtils';
 import { validateData, validateSnapshot } from './validateData';
 /**
@@ -18,10 +19,10 @@ import { DEFAULT_MONTHLY_TARGET } from '../data/dummyData';
 import { DEFAULT_BASE_PAYMENT_MODES, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from './categories';
 
 const DATABASE_NAME = 'brufin-local';
-const DATABASE_VERSION = 3;
+const DATABASE_VERSION = 4;
 const SECTION_STORE = 'sections';
 const TRANSACTIONS_STORE = 'transactions';
-const SYNC_STORE = 'sync_metadata';
+const RECOVERY_STORE = 'recovery';
 
 const LEGACY_KEYS = {
   transactions: 'brufin_transactions_v2',
@@ -83,6 +84,7 @@ function openDatabase(): Promise<IDBDatabase> {
   if (databasePromise) return databasePromise;
   databasePromise = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
+    let blocked = false;
     request.onupgradeneeded = (event) => {
       const database = request.result;
       const oldVersion = event.oldVersion;
@@ -92,8 +94,14 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!database.objectStoreNames.contains(TRANSACTIONS_STORE)) {
         database.createObjectStore(TRANSACTIONS_STORE, { keyPath: 'id' });
       }
-      if (!database.objectStoreNames.contains(SYNC_STORE)) {
-        database.createObjectStore(SYNC_STORE, { keyPath: 'key' });
+      // Rename in the upgrade transaction so historical recovery points and opt-out survive.
+      if (database.objectStoreNames.contains('sync_metadata')) {
+        const legacy = request.transaction!.objectStore('sync_metadata');
+        legacy.name = RECOVERY_STORE;
+        legacy.delete('server_sync_base');
+        legacy.delete('server_sync_conflicts');
+      } else if (!database.objectStoreNames.contains(RECOVERY_STORE)) {
+        database.createObjectStore(RECOVERY_STORE, { keyPath: 'key' });
       }
       if (oldVersion === 1) {
         const upgradeTransaction = request.transaction;
@@ -119,6 +127,7 @@ function openDatabase(): Promise<IDBDatabase> {
     };
     request.onsuccess = () => {
       const database = request.result;
+      if (blocked) { database.close(); return; }
       database.onversionchange = () => {
         database.close();
         databasePromise = null;
@@ -126,7 +135,7 @@ function openDatabase(): Promise<IDBDatabase> {
       resolve(database);
     };
     request.onerror = () => reject(request.error || new Error('Could not open the local database.'));
-    request.onblocked = () => reject(new Error('The local database is busy in another app tab. Close other BruFin tabs and retry.'));
+    request.onblocked = () => { blocked = true; reject(new Error('The local database is busy in another app tab. Close other BruFin tabs and retry.')); };
   }).catch((error) => {
     databasePromise = null;
     throw error;
@@ -219,9 +228,11 @@ export async function verifyLocalDatabase(): Promise<void> {
 }
 
 // Device-only recovery points share the local metadata store. They never enter
-// the user's ledger, sync payload, or exported backup.
+// the user's ledger, or exported backup.
 const DAY_PREFIX = 'recovery:day:';
 const RECOVERY_OFF = 'recovery:disabled';
+const BEFORE_UPDATE = 'recovery:before-update';
+const LAST_VERSION = 'app-version';
 const BEFORE_IMPORT = 'recovery:before-import';
 const dailyRange = () => IDBKeyRange.bound(DAY_PREFIX, DAY_PREFIX + '\uffff');
 export interface RecoveryPoint {
@@ -231,21 +242,23 @@ export interface RecoveryPoint {
 
 export async function recoveryHistory() {
   if (browserDemoOnly || !databasePromise) throw new Error('Device storage is unavailable');
-  const tx = (await databasePromise).transaction(SYNC_STORE, 'readonly');
-  const store = tx.objectStore(SYNC_STORE);
+  const tx = (await databasePromise).transaction(RECOVERY_STORE, 'readonly');
+  const store = tx.objectStore(RECOVERY_STORE);
   const keys = store.getAllKeys(dailyRange());
   const disabled = store.getKey(RECOVERY_OFF);
   const previous = store.getKey(BEFORE_IMPORT);
+  const update = store.getKey(BEFORE_UPDATE);
   await waitForTransaction(tx);
   return {
     enabled: !disabled.result,
     days: keys.result.map(key => String(key).slice(DAY_PREFIX.length)).reverse(),
+    beforeUpdate: Boolean(update.result),
     beforeImport: Boolean(previous.result),
   };
 }
 
 export async function readRecoveryPoint(day: string): Promise<RecoveryPoint> {
-  const saved = await loadSyncMetadata<RecoveryPoint>(day === 'before-import' ? BEFORE_IMPORT : DAY_PREFIX + day);
+  const saved = await readRecoveryMetadata<RecoveryPoint>(day === 'before-update' ? BEFORE_UPDATE : day === 'before-import' ? BEFORE_IMPORT : DAY_PREFIX + day);
   if (!saved || !Number.isFinite(Date.parse(saved.created))) throw new Error('Copy unavailable');
   validateSnapshot(saved.data);
   return saved;
@@ -253,13 +266,14 @@ export async function readRecoveryPoint(day: string): Promise<RecoveryPoint> {
 
 export async function setRecoveryEnabled(enabled: boolean) {
   if (browserDemoOnly || !databasePromise) throw new Error('Device storage is unavailable');
-  const tx = (await databasePromise).transaction(SYNC_STORE, 'readwrite');
-  const store = tx.objectStore(SYNC_STORE);
+  const tx = (await databasePromise).transaction(RECOVERY_STORE, 'readwrite');
+  const store = tx.objectStore(RECOVERY_STORE);
   if (enabled) store.delete(RECOVERY_OFF);
   else {
     store.put({ key: RECOVERY_OFF, value: true });
     store.delete(dailyRange());
     store.delete(BEFORE_IMPORT);
+    store.delete(BEFORE_UPDATE);
   }
   await waitForTransaction(tx);
 }
@@ -275,8 +289,8 @@ export async function saveDailyRecovery(): Promise<void> {
   const data = getLocalDatabaseData();
   if (!database || JSON.stringify(data) === JSON.stringify(EMPTY_DATA)) return;
   validateSnapshot(data);
-  const tx = database.transaction([SECTION_STORE, TRANSACTIONS_STORE, SYNC_STORE], 'readwrite');
-  const store = tx.objectStore(SYNC_STORE);
+  const tx = database.transaction([SECTION_STORE, TRANSACTIONS_STORE, RECOVERY_STORE], 'readwrite');
+  const store = tx.objectStore(RECOVERY_STORE);
   const disabled = store.getKey(RECOVERY_OFF);
   const keys = store.getAllKeys(dailyRange());
   checkStoredData(tx, data, Object.keys(EMPTY_DATA) as SectionName[], () => {
@@ -289,20 +303,20 @@ export async function saveDailyRecovery(): Promise<void> {
 
 type RecoveryAction = 'erase' | 'before-import' | 'sample';
 
-async function writeSectionsDirect(database: IDBDatabase, data: LocalDatabaseUpdates, previous?: LocalDatabaseData, metadata: Record<string, unknown> = {}, recovery?: RecoveryAction) {
-  const tx = database.transaction([SECTION_STORE, TRANSACTIONS_STORE, SYNC_STORE], 'readwrite');
-  const store = tx.objectStore(SYNC_STORE);
+async function writeSectionsDirect(database: IDBDatabase, data: LocalDatabaseUpdates, previous?: LocalDatabaseData, recovery?: RecoveryAction) {
+  const tx = database.transaction([SECTION_STORE, TRANSACTIONS_STORE, RECOVERY_STORE], 'readwrite');
+  const store = tx.objectStore(RECOVERY_STORE);
   const disabled = recovery === 'before-import' ? store.getKey(RECOVERY_OFF) : null;
   checkStoredData(tx, previous ?? EMPTY_DATA, Object.keys(disabled ? EMPTY_DATA : data) as SectionName[],
     () => {
       if (recovery === 'erase') {
         store.delete(dailyRange());
         store.delete(BEFORE_IMPORT);
+        store.delete(BEFORE_UPDATE);
       } else if (disabled && !disabled.result && previous) {
         store.put({ key: BEFORE_IMPORT, value: { created: new Date().toISOString(), data: previous } });
       }
       queueWrites(tx, data, previous?.transactions ?? []);
-      for (const [key, value] of Object.entries(metadata)) tx.objectStore(SYNC_STORE).put({ key, value });
     }, !previous);
   await waitForTransaction(tx);
 }
@@ -390,6 +404,10 @@ export async function initializeLocalDatabase(): Promise<void> {
     }
   }
 
+  // Remove legacy connection preferences only after the local ledger has loaded.
+  for (const key of ['brufin_server_sync_config_v1', 'brufin_device_name_v1', 'brufin_allow_http_server_v1']) {
+    try { localStorage.removeItem(key); } catch { /* Preferences may be disabled. */ }
+  }
   cachedData = loaded;
   isInitialized = true;
 }
@@ -400,7 +418,7 @@ export function getLocalDatabaseData(): LocalDatabaseData {
 }
 
 /** Queue section updates behind earlier writes, keeping the memory snapshot and persisted state in commit order. */
-export function saveLocalDatabaseSections(updates: LocalDatabaseUpdates, metadata?: Record<string, unknown>, recovery?: RecoveryAction): Promise<void> {
+export function saveLocalDatabaseSections(updates: LocalDatabaseUpdates, recovery?: RecoveryAction): Promise<void> {
   if (!isInitialized) return Promise.reject(new Error('Local database has not finished initializing.'));
   const expected = cachedData;
   const normalized = Object.fromEntries(
@@ -417,7 +435,7 @@ export function saveLocalDatabaseSections(updates: LocalDatabaseUpdates, metadat
     if (!browserDemoOnly) {
       if (!databasePromise) throw new Error('Database connection closed');
       const database = await databasePromise;
-      await writeSectionsDirect(database, normalized, cachedData, metadata, recovery);
+      await writeSectionsDirect(database, normalized, cachedData, recovery);
     }
     cachedData = { ...cachedData, ...normalized };
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('brufin:data-changed', { detail: recovery }));
@@ -426,27 +444,43 @@ export function saveLocalDatabaseSections(updates: LocalDatabaseUpdates, metadat
   return operation;
 }
 
-export function replaceLocalDatabaseData(data: LocalDatabaseData, metadata?: Record<string, unknown>, recovery?: RecoveryAction): Promise<void> {
-  return saveLocalDatabaseSections(data, metadata, recovery);
+export function replaceLocalDatabaseData(data: LocalDatabaseData, recovery?: RecoveryAction): Promise<void> {
+  return saveLocalDatabaseSections(data, recovery);
 }
 
-export async function loadSyncMetadata<T>(key: string): Promise<T | null> {
+async function readRecoveryMetadata<T>(key: string): Promise<T | null> {
   if (browserDemoOnly) return null;
   if (!databasePromise) throw new Error('Database connection closed');
   const database = await databasePromise;
-  const transaction = database.transaction(SYNC_STORE, 'readonly');
-  const request = transaction.objectStore(SYNC_STORE).get(key) as IDBRequest<{ key: string; value: T } | undefined>;
+  const transaction = database.transaction(RECOVERY_STORE, 'readonly');
+  const request = transaction.objectStore(RECOVERY_STORE).get(key) as IDBRequest<{ key: string; value: T } | undefined>;
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result?.value ?? null);
-    request.onerror = () => reject(request.error || new Error('Could not read sync metadata.'));
+    request.onerror = () => reject(request.error || new Error('Could not read recovery metadata.'));
   });
 }
 
-export async function saveSyncMetadata<T>(key: string, value: T): Promise<void> {
-  if (browserDemoOnly) return;
-  if (!databasePromise) throw new Error('Database connection closed');
+// Run before the first edit on a new release. Commit the marker and copy together.
+export async function checkpointAppVersion(): Promise<void> {
+  if (browserDemoOnly || !databasePromise) return;
   const database = await databasePromise;
-  const transaction = database.transaction(SYNC_STORE, 'readwrite');
-  transaction.objectStore(SYNC_STORE).put({ key, value });
-  await waitForTransaction(transaction);
+  const data = getLocalDatabaseData();
+  const tx = database.transaction([SECTION_STORE, TRANSACTIONS_STORE, RECOVERY_STORE], 'readwrite');
+  const store = tx.objectStore(RECOVERY_STORE);
+  const disabled = store.getKey(RECOVERY_OFF);
+  const previous = store.get(LAST_VERSION);
+  previous.onsuccess = () => {
+    if (previous.result?.value === version) return;
+    const mark = () => store.put({ key: LAST_VERSION, value: version });
+    if (disabled.result || JSON.stringify(data) === JSON.stringify(EMPTY_DATA)) {
+      mark();
+      return;
+    }
+    checkStoredData(tx, data, Object.keys(EMPTY_DATA) as SectionName[], () => {
+      validateSnapshot(data);
+      store.put({ key: BEFORE_UPDATE, value: { created: new Date().toISOString(), data } });
+      mark();
+    });
+  };
+  await waitForTransaction(tx);
 }

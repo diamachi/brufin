@@ -41,7 +41,6 @@
           <a href="#demo">Demo</a>
           <a href="#features">Features</a>
           <a href="#platforms">Android vs iOS</a>
-          <a href="#self-hosting">Self-hosting</a>
         </nav>
         <div class="header-actions">
           <button
@@ -73,7 +72,6 @@
           <a href="#demo">Demo</a>
           <a href="#features">Features</a>
           <a href="#platforms">Android vs iOS</a>
-          <a href="#self-hosting">Self-hosting</a>
           <div class="mobile-nav-actions">
             <a class="btn btn-primary btn-sm" href="./app/">Try demo</a>
             <a class="btn btn-ghost btn-sm" href="#download">Download</a>
@@ -107,7 +105,7 @@
             <ul class="hero-points" aria-label="Highlights">
               <li>On-device storage</li>
               <li>Works offline</li>
-              <li>Optional self-hosted sync</li>
+              <li>Exportable backups</li>
               <li>Light &amp; dark themes</li>
             </ul>
           </div>
@@ -210,8 +208,8 @@
             <span>Native Android app plus an installable web app for iPhone.</span>
           </div>
           <div class="trust-item reveal">
-            <strong>Yours to host</strong>
-            <span>Optional Docker sync server for your own devices.</span>
+          <strong>Take your data with you</strong>
+          <span>Save a JSON backup and restore it when you change phones.</span>
           </div>
         </div>
       </section>
@@ -336,7 +334,7 @@
             </article>
             <article class="feature-card reveal">
               <h3>Private by default</h3>
-              <p>No account, no cloud lock-in. Export JSON backups or transaction CSVs whenever you want, and optionally self-host sync.</p>
+              <p>No account, no cloud lock-in. Export JSON backups or transaction CSVs whenever you want.</p>
             </article>
           </div>
         </div>
@@ -347,7 +345,7 @@
         <div class="container">
           <div class="section-head reveal">
             <h2>Same BruFin, tailored to your device.</h2>
-            <p>Both versions are local-first and keep your records on your device. The install path is what differs.</p>
+            <p>The v0.9.7 web app keeps records on each device. Save a JSON backup before an update or a move to another phone.</p>
           </div>
 
           <div class="platform-grid">
@@ -362,7 +360,6 @@
                 <li><strong>Data:</strong> stored in the app's private on-device database.</li>
                 <li><strong>Offline:</strong> full access with no internet connection.</li>
                 <li><strong>Updates:</strong> install the newer APK over the existing app and keep your data.</li>
-                <li><strong>Server sync:</strong> pair by scanning a QR from your own BruFin server.</li>
               </ul>
               <a class="btn btn-primary" href="https://github.com/diamachi/brufin/releases/latest/download/app-release.apk">Download APK</a>
               <a class="text-link" href="https://github.com/diamachi/brufin/releases">View all releases →</a>
@@ -379,7 +376,6 @@
                 <li><strong>Data:</strong> saved locally in the Home Screen app's storage on your iPhone.</li>
                 <li><strong>Offline:</strong> launches and works without a connection after the first load.</li>
                 <li><strong>Updates:</strong> open the app while online to receive the latest version.</li>
-                <li><strong>Server sync:</strong> paste a one-time invitation from your server console, using HTTPS. <a href="#iphone-sync">See the iPhone sync guide.</a></li>
               </ul>
               <a class="btn btn-ios" href="./app/?install=ios">Open iOS demo &amp; guide</a>
               <a class="text-link" href="./app/">Try desktop demo →</a>
@@ -391,78 +387,6 @@
             Safari can clear website data for sites you don't visit often. Adding BruFin to your
             Home Screen protects the app and its data from that cleanup. Always open BruFin from the
             Home Screen icon, and export a JSON backup now and then.
-          </div>
-        </div>
-      </section>
-
-      <!-- Self hosting -->
-      <section class="section section-dark" id="self-hosting">
-        <div class="container selfhost-grid">
-          <div class="selfhost-copy reveal">
-            <h2>Host your own server.</h2>
-            <p>
-              BruFin is local-first, but you can run your own small sync server in Docker so your
-              Android phone, iPhone, and browser share one data store. It is designed for a private
-              homelab LAN or VPN — no third-party cloud involved.
-            </p>
-            <ul class="check-list">
-              <li>Docker Hub and GHCR images for AMD64 and ARM64</li>
-              <li>SQLite storage in one persistent volume</li>
-              <li>One-time QR or pasteable invitations for devices</li>
-              <li>Offline edits queue and sync when the server returns</li>
-            </ul>
-            <div class="selfhost-actions">
-              <a class="btn btn-light" href="https://github.com/diamachi/brufin/blob/main/SELF_HOSTING.md">Self-hosting guide</a>
-              <a class="btn btn-outline-light" href="https://github.com/diamachi/brufin/blob/main/docker-compose.portainer.yml">Portainer Compose</a>
-            </div>
-          </div>
-          <div class="code-card reveal" aria-label="Docker image example">
-            <div class="code-card-head">
-              <span class="code-dot"></span><span class="code-dot"></span><span class="code-dot"></span>
-              <span>docker-compose.yml</span>
-            </div>
-            <pre><code>services:
-  brufin:
-    image: ${BRUFIN_IMAGE:-diamachi/brufin:latest}
-    environment:
-      BRUFIN_MODE: server
-    ports:
-      - "8780:8080"
-    volumes:
-      - brufin-data:/data
-
-volumes:
-  brufin-data:</code></pre>
-            <p class="code-note">Or pull <code>diamachi/brufin:v0.9.6</code> from Docker Hub.</p>
-          </div>
-        </div>
-        <div class="container" id="iphone-sync" style="padding-top: 2.5rem">
-          <h2>Sync your iPhone with your own server.</h2>
-          <p>Install BruFin in Safari using Share → Add to Home Screen. The installed PWA needs a trusted HTTPS server address, even on a private VPN.</p>
-          <div class="selfhost-grid">
-            <article class="selfhost-copy">
-              <h3>With Tailscale · no purchased domain</h3>
-              <ol>
-                <li>Install Tailscale on the Docker host and connect your iPhone to the same tailnet.</li>
-                <li>Enable MagicDNS and HTTPS certificates if prompted. On the host, run <code>sudo tailscale serve --bg 8780</code>.</li>
-                <li>Open the private HTTPS <code>*.ts.net</code> address Tailscale reports. No port forwarding or public exposure needed.</li>
-              </ol>
-              <p>If you only use a subnet router, its LAN route provides reachability, not HTTPS. Use Serve on the host or a compatible private HTTPS proxy.</p>
-            </article>
-            <article class="selfhost-copy">
-              <h3>With your own domain</h3>
-              <ol>
-                <li>Set up an HTTPS reverse proxy with a trusted certificate, forwarding to BruFin's Docker port (default 8780).</li>
-                <li>Keep access restricted to your private network or VPN where possible.</li>
-                <li>Open your final HTTPS URL directly; do not use API redirects.</li>
-              </ol>
-            </article>
-          </div>
-          <p>For either method, allow <code>https://diamachi.github.io</code> in <code>BRUFIN_ALLOWED_ORIGINS</code> (included in new Compose defaults; append it on older stacks). Unlock the server console using the access token, generate a pairing invitation, then copy it into the installed iPhone app under Settings → Sync &amp; data. Choose <strong>Use server data</strong> to join the existing shared workspace.</p>
-          <p>For Android scan a fresh QR, and for a self-hosted web dashboard set <code>BRUFIN_MODE=web</code>. Each client gets its own invitation and shares the same transactions; background sync resumes when the app is opened. The public browser demo does not sync personal records.</p>
-          <div class="selfhost-actions">
-            <a class="btn btn-light" href="./app/?install=ios">Install on iPhone</a>
-            <a class="btn btn-outline-light" href="https://github.com/diamachi/brufin/blob/main/SELF_HOSTING.md#iphone-and-hosted-web-https-without-buying-a-domain">Detailed setup guide</a>
           </div>
         </div>
       </section>
@@ -501,7 +425,6 @@ volumes:
           <a href="./app/">Live demo</a>
           <a href="#features">Features</a>
           <a href="#platforms">Platforms</a>
-          <a href="#self-hosting">Self-hosting</a>
           <a href="https://github.com/diamachi/brufin">GitHub</a>
           <a href="https://github.com/diamachi/brufin/releases">Releases</a>
         </div>

@@ -1,5 +1,5 @@
 /**
- * Application coordinator: owns finance state, navigation, imports, and persistence callbacks. Screens receive data and actions through props; storage and sync stay in the utility layer.
+ * Application coordinator: owns finance state, navigation, imports, and persistence callbacks. Screens receive data and actions through props; storage stays in the utility layer.
  */
 import { Range, type Period } from './components/Range';
 import { WorkspaceTools } from './components/WorkspaceTools';
@@ -12,12 +12,7 @@ import { Transaction, RecurringPayment, ViewTab } from './types';
 import {
   loadTransactions,
   saveTransactions,
-  loadCreditCards,
-  loadRecurringPayments,
   loadMonthlyTarget,
-  loadInvestments,
-  loadLoans,
-  loadMonthlyBalances,
   loadPaymentMethods,
   loadExpenseCategories,
   loadIncomeCategories,
@@ -25,7 +20,6 @@ import {
   getRecurringPaymentStatuses,
   clearAllData,
   hasUserOnboarded,
-  setUserOnboarded,
   hasSeenGuidedTour,
   markGuidedTourSeen,
   resetGuidedTour,
@@ -54,14 +48,6 @@ import { getCurrentMonthKey } from './utils/dateUtils';
 import { Smartphone } from 'lucide-react';
 import { parseHistoricalDataFile } from './utils/archiveImport';
 import type { InvestSubTab } from './components/InvestmentsView';
-import {
-  configureServerSync,
-  disconnectServerSync,
-  getServerSyncStatus,
-  startServerSyncMonitor,
-  subscribeToServerSync,
-} from './utils/serverSync';
-import type { ServerSyncStatus } from './utils/serverSync';
 import { useTheme } from './hooks/useTheme';
 import { useToast } from './hooks/useToast';
 import { useFinanceData } from './hooks/useFinanceData';
@@ -173,14 +159,6 @@ export const App: React.FC = () => {
   const [isAddRecurringOpen, setIsAddRecurringOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isPhoneFrame, setIsPhoneFrame] = useState(false);
-  const [serverSyncStatus, setServerSyncStatus] = useState<ServerSyncStatus>(() => getServerSyncStatus());
-
-  useEffect(() => {
-    const unsubscribe = subscribeToServerSync(setServerSyncStatus);
-    startServerSyncMonitor();
-    return () => unsubscribe();
-  }, []);
-
   // Warm the lazy route chunks while idle so the first visit to each page is immediate on phones.
   useEffect(() => {
     const preload = () => {
@@ -454,39 +432,6 @@ export const App: React.FC = () => {
     showToast(enabled ? 'Monthly balance prompts turned on' : 'Monthly balance prompts turned off');
   }, [showToast]);
 
-  const handleConnectServer = async (serverUrl: string, token: string, strategy: 'server' | 'device') => {
-    await configureServerSync(serverUrl, token, strategy);
-    setUserOnboarded(true);
-    setHasOnboarded(true);
-    // Connecting may replace this device's current cache with the server copy.
-    setTransactions(loadTransactions());
-    setCreditCards(loadCreditCards());
-    setRecurringPayments(loadRecurringPayments());
-    setMonthlyTarget(loadMonthlyTarget());
-    setInvestments(loadInvestments());
-    setLoans(loadLoans());
-    setMonthlyBalances(loadMonthlyBalances());
-    setPaymentMethods(loadPaymentMethods());
-    setExpenseCategories(loadExpenseCategories());
-    setIncomeCategories(loadIncomeCategories());
-    if (strategy === 'server') {
-      setDemoModeActive(false);
-      setIsDemoMode(false);
-    } else {
-      setIsDemoMode(isDemoModeActive());
-    }
-  };
-
-  const handleOnboardingConnectServer = async (serverUrl: string, token: string, strategy: 'server' | 'device') => {
-    await handleConnectServer(serverUrl, token, strategy);
-    setShouldStartTour(true);
-    setIsSettingsOpen(true);
-  };
-
-  const handleDisconnectServer = async () => {
-    await disconnectServerSync();
-  };
-
   const handleImportJSON = async (file: File) => {
     try {
       const text = await file.text();
@@ -501,9 +446,8 @@ export const App: React.FC = () => {
         if (repeats && !confirm('This backup contains ' + repeats + ' possible repeated entries. Restore them exactly as saved?')) return;
       }
       const date = typeof backup.exportedAt === 'string' && Number.isFinite(Date.parse(backup.exportedAt)) ? new Date(backup.exportedAt).toLocaleString() : 'unknown date';
-      const destination = serverSyncStatus.configured ? 'this device and your connected server' : 'this device';
-      if (!confirm(`Replace the included data on ${destination} with the backup from ${date}${updates.transactions ? ` (${updates.transactions.length} transactions)` : ''}? Keep a private file copy before replacing your records.`)) return;
-      await saveLocalDatabaseSections(updates, undefined, 'before-import');
+      if (!confirm(`Replace the included data on this device with the backup from ${date}${updates.transactions ? ` (${updates.transactions.length} transactions)` : ''}? Keep a private file copy before replacing your records.`)) return;
+      await saveLocalDatabaseSections(updates, 'before-import');
       setDemoModeActive(false);
       setIsDemoMode(false);
       showToast('Database backup imported successfully!');
@@ -584,9 +528,7 @@ export const App: React.FC = () => {
   };
 
   const handleClearDemoAndStartFresh = async () => {
-    const prompt = serverSyncStatus.configured
-      ? 'Clear demo records and local recovery copies and start fresh on this device and the connected server? Other devices will sync the empty dataset.'
-      : 'Clear demo data and start fresh? This removes sample records and local recovery copies.';
+    const prompt = 'Clear demo data and start fresh? This removes sample records and local recovery copies.';
     if (confirm(prompt)) {
       try { await clearAllData(); } catch (error) {
         console.error(error);
@@ -611,7 +553,6 @@ export const App: React.FC = () => {
   };
 
   const handleLoadDemoData = async () => {
-    if (serverSyncStatus.configured && !confirm('Replace the shared BruFin data with the sample dataset? All connected devices will receive the demo records.')) return;
     let data;
     try { data = await loadDemoDataset(); } catch (error) {
       console.error(error);
@@ -778,8 +719,6 @@ export const App: React.FC = () => {
           onOpenHelp={handleOpenHelp}
           onTapCoffee={handleTapCoffee}
           diagnosticsExpanded={isDiagnosticsExpanded}
-          syncState={serverSyncStatus.state}
-          syncLabel={{ local: 'Local', setup: 'Setup', syncing: 'Syncing', connected: 'Synced', offline: 'Queued', conflict: 'Conflict' }[serverSyncStatus.state]}
           pageTitle={tool==='search'?'Search':tool==='plan'?'Plan':VIEW_TITLES[activeTab]}
         >
           {/* Compact diagnostics dropdown anchored to the BruFin logo */}
@@ -989,9 +928,6 @@ export const App: React.FC = () => {
         onColorPaletteChange={setColorPalette}
         theme={theme}
         onThemeChange={setTheme}
-        serverSyncStatus={serverSyncStatus}
-        onConnectServer={handleConnectServer}
-        onDisconnectServer={handleDisconnectServer}
         onStartTour={handleStartTour}
         showTourOnNextLaunch={showTourOnNextLaunch}
         onToggleShowTourOnNextLaunch={handleToggleTourOnNextLaunch}
@@ -1042,9 +978,6 @@ export const App: React.FC = () => {
         isOpen={!hasOnboarded}
         onSelectDemo={handleSelectDemo}
         onSelectFresh={handleSelectFresh}
-        serverStatus={serverSyncStatus}
-        onConnectServer={handleOnboardingConnectServer}
-        onDisconnectServer={handleDisconnectServer}
       /></React.Suspense>}
 
       {/* Contextual first-run tour */}

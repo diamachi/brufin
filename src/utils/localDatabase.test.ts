@@ -67,7 +67,7 @@ describe('local IndexedDB and historical data import', () => {
     expect(database.hasPendingWrites()).toBe(false);
     expect(database.getLocalDatabaseData().transactions).toEqual(updated);
     const persistedRows = await new Promise<unknown>((resolve, reject) => {
-      const openRequest = indexedDB.open('brufin-local', 3);
+      const openRequest = indexedDB.open('brufin-local');
       openRequest.onerror = () => reject(openRequest.error);
       openRequest.onsuccess = () => {
         const readRequest = openRequest.result.transaction('transactions', 'readonly').objectStore('transactions').getAll();

@@ -45,5 +45,5 @@ export function consumeInstallQueryParam(): boolean {
   return true;
 }
 
-// Decide once at startup, before opening any persistent storage or starting sync.
+// Decide once at startup, before opening any persistent storage.
 export const browserDemoOnly = HOSTED_DEMO_ONLY && !isStandalonePwa();

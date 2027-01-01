@@ -31,7 +31,7 @@ class PortableRequestHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
 def main():
-    """Start a loopback-only static server for dist, open the browser, and handle keyboard shutdown. This runner does not host the synchronization API."""
+    """Start a loopback-only static server for dist, open the browser, and handle keyboard shutdown."""
     os.chdir(DIST_DIR)
     server_address = ('127.0.0.1', PORT)
     

@@ -33,8 +33,8 @@ it('retains the first state on each of the last seven active days and honours op
   expect((await db.readRecoveryPoint(days[0])).data.monthlyTarget).toBe(9);
   await db.setRecoveryEnabled(false);
   await db.saveDailyRecovery();
-  await db.saveLocalDatabaseSections({ monthlyTarget: 70 }, undefined, 'before-import');
-  expect(await db.recoveryHistory()).toEqual({ enabled: false, days: [], beforeImport: false });
+  await db.saveLocalDatabaseSections({ monthlyTarget: 70 }, 'before-import');
+  expect(await db.recoveryHistory()).toEqual({ enabled: false, days: [], beforeImport: false, beforeUpdate: false });
   expect(db.getLocalDatabaseData().monthlyTarget).toBe(70);
 });
 
@@ -43,24 +43,22 @@ it('protects pre-import records, rolls back a failed import, and deletes recover
   await db.initializeLocalDatabase();
   await db.saveLocalDatabaseSections({ monthlyTarget: 73 });
   await db.saveDailyRecovery();
-  await db.saveLocalDatabaseSections({ monthlyTarget: 92 }, undefined, 'before-import');
-  await expect(db.saveLocalDatabaseSections({ monthlyTarget: -1 }, undefined, 'before-import')).rejects.toThrow();
+  await db.saveLocalDatabaseSections({ monthlyTarget: 92 }, 'before-import');
+  await expect(db.saveLocalDatabaseSections({ monthlyTarget: -1 }, 'before-import')).rejects.toThrow();
   expect((await db.readRecoveryPoint('before-import')).data.monthlyTarget).toBe(73);
   expect(db.getLocalDatabaseData().monthlyTarget).toBe(92);
   await (await import('./storage')).clearAllData();
-  expect(await db.recoveryHistory()).toEqual({ enabled: true, days: [], beforeImport: false });
+  expect(await db.recoveryHistory()).toEqual({ enabled: true, days: [], beforeImport: false, beforeUpdate: false });
 });
 
-it('round trips a JSON backup without sync credentials or prior backups', async () => {
+it('round trips a JSON backup with the current ledger', async () => {
   const db = await import('./localDatabase');
   await db.initializeLocalDatabase();
-  await db.saveSyncMetadata('credentials', 'private-token');
   const file = backupFile(db.getLocalDatabaseData());
   expect(file.type).toBe('application/json');
   const json = JSON.parse(await file.text());
   expect(json.version).toBe(2);
   expect(validateData(json, true)).toEqual(db.getLocalDatabaseData());
-  expect(await file.text()).not.toContain('private-token');
 });
 
 it('respects reminder intervals, changed records, confirmation, snoozing and off', () => {

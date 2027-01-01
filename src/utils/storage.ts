@@ -378,7 +378,7 @@ export async function loadDemoDataset() {
     paymentMethods: DEFAULT_BASE_PAYMENT_MODES,
     expenseCategories: EXPENSE_CATEGORIES.map((category) => category.name),
     incomeCategories: INCOME_CATEGORIES.map((category) => category.name),
-  }, undefined, 'sample');
+  }, 'sample');
   if (!browserDemoOnly) {
     setDemoModeActive(true);
     setUserOnboarded(true);
@@ -403,7 +403,7 @@ export async function clearAllData(): Promise<void> {
     monthlyTarget: DEFAULT_MONTHLY_TARGET,
     expenseCategories: EXPENSE_CATEGORIES.map((category) => category.name),
     incomeCategories: INCOME_CATEGORIES.map((category) => category.name),
-  }, undefined, 'erase');
+  }, 'erase');
   setDemoModeActive(false);
   setUserOnboarded(true);
 }

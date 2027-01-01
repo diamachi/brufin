@@ -35,8 +35,6 @@ import type { TransactionCategoryType } from '../utils/categories';
 import { CategoryIcon } from './CategoryIcon';
 import { DataGuide } from './Privacy';
 import { browserDemoOnly } from '../utils/installMode';
-import { ServerSyncPanel } from './ServerSyncPanel';
-import type { ServerSyncStatus } from '../utils/serverSync';
 import { useModalDialog } from '../hooks/useModalDialog';
 import { BackupPanel } from './Backups';
 import type { Backups } from '../hooks/useBackups';
@@ -78,9 +76,6 @@ interface Props {
   onColorPaletteChange: (palette: 'standard' | 'monochrome') => void;
   theme: 'dark' | 'light';
   onThemeChange: (theme: 'dark' | 'light') => void;
-  serverSyncStatus: ServerSyncStatus;
-  onConnectServer: (serverUrl: string, token: string, strategy: 'server' | 'device') => Promise<void>;
-  onDisconnectServer: () => Promise<void>;
 }
 
 const METHOD_ICON_OPTIONS = [
@@ -98,7 +93,7 @@ const SECTION_TABS: { id: SettingsSection; label: string }[] = [
   { id: 'general', label: 'General' },
   { id: 'budget', label: 'Budget & categories' },
   { id: 'payment', label: 'Payment & bills' },
-  ...(browserDemoOnly ? [] : [{ id: 'data' as const, label: 'Sync & data' }]),
+  ...(browserDemoOnly ? [] : [{ id: 'data' as const, label: 'Data' }]),
 ];
 
 export const SettingsModal: React.FC<Props> = ({
@@ -136,9 +131,6 @@ export const SettingsModal: React.FC<Props> = ({
   onColorPaletteChange,
   theme,
   onThemeChange,
-  serverSyncStatus,
-  onConnectServer,
-  onDisconnectServer,
 }) => {
   const [activeSection, setActiveSection] = useState<SettingsSection>('general');
   const [targetInput, setTargetInput] = useState(monthlyTarget.toString());
@@ -444,7 +436,7 @@ export const SettingsModal: React.FC<Props> = ({
               </div>
 
               <UpdateSettings update={update} />
-              <DataGuide connected={serverSyncStatus.configured}/>
+            <DataGuide />
               {!browserDemoOnly && !isDemoMode && <BackupPanel backups={backups} />}
 
               {/* Customization shortcuts */}
@@ -1063,12 +1055,6 @@ export const SettingsModal: React.FC<Props> = ({
 
           {!browserDemoOnly && activeSection === 'data' && (
             <>
-              <ServerSyncPanel
-                status={serverSyncStatus}
-                onConnect={onConnectServer}
-                onDisconnect={onDisconnectServer}
-              />
-
               {/* Demo Mode & Database State */}
               <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <div className="flex items-start justify-between gap-3">
@@ -1159,15 +1145,11 @@ export const SettingsModal: React.FC<Props> = ({
                   <span>Delete All Personal Data</span>
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  {serverSyncStatus.configured
-                    ? 'Permanently wipes transactions and finance records from this device and the connected BruFin server.'
-                    : 'Permanently wipes all transactions, balances, loans, and investments stored on this device.'}
+                      Permanently wipes all transactions, balances, loans, and investments stored on this device.
                 </p>
                 <button
                   onClick={() => {
-                    const prompt = serverSyncStatus.configured
-                      ? 'Permanently delete all financial data from this device and the connected server, including recovery copies on this device? Other connected devices will also lose this data after their next sync.'
-                      : 'Permanently delete all your personal financial data from this device? This also deletes local recovery copies. Exported files are unaffected.';
+                      const prompt = 'Permanently delete all your personal financial data from this device? This also deletes local recovery copies. Exported files are unaffected.';
                     if (confirm(prompt)) {
                       onResetData();
                     }

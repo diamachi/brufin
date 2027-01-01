@@ -4,6 +4,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
+import { checkpointAppVersion } from './utils/localDatabase';
 import App from './App';
 import './index.css';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -43,6 +44,14 @@ const bootApp = async () => {
   try {
     await initializeLocalDatabase();
     if (browserDemoOnly) await loadDemoDataset();
+    else {
+      try {
+        await checkpointAppVersion();
+      } catch {
+        window.alert('BruFin could not save the update recovery copy. Save a JSON backup before editing and check your available storage.');
+      }
+      navigator.storage?.persist?.().catch(() => false);
+    }
     root.render(
       <React.StrictMode>
         <ErrorBoundary>
@@ -52,7 +61,7 @@ const bootApp = async () => {
     );
   } catch (error) {
     console.error('BruFin local database could not be opened', error);
-    renderStartupMessage('BruFin could not open its local database. Your existing data has not been intentionally removed. Close other BruFin tabs, then retry.', true);
+    renderStartupMessage('BruFin could not open its local database. Keep the app installed and do not clear its storage. Close other BruFin tabs, then retry.', true);
   }
 };
 

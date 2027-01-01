@@ -64,7 +64,7 @@ export function useFinanceData(showToast: ToastFn) {
     }
   }, [showToast]);
 
-  // Reload every slice from storage after a write or an external data change (e.g. a sync).
+  // Reload every slice from storage after a write or an external data change.
   const refreshFromDatabase = useCallback(() => {
     setPlans(getLocalDatabaseData().plans);
     setTransactions(loadTransactions());
