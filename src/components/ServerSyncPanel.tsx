@@ -15,6 +15,7 @@ import {
   getServerSyncConfig,
   isServerBootstrapAvailable,
   isHttpServerAllowed,
+  parsePairingInvitation,
   resolveServerSyncConflict,
   saveServerDeviceName,
   setHttpServerAllowed,
@@ -79,6 +80,7 @@ export const ServerSyncPanel: React.FC<Props> = ({ status, onConnect, onDisconne
   const [allowHttp, setAllowHttp] = useState(isHttpServerAllowed());
   const [deviceName, setDeviceName] = useState(getServerDeviceName());
   const [devices, setDevices] = useState<ServerDevice[]>([]);
+  const [pairingText, setPairingText] = useState('');
   const [pairQr, setPairQr] = useState<string | null>(null);
   const [pairExpiresAt, setPairExpiresAt] = useState<number | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -228,6 +230,23 @@ export const ServerSyncPanel: React.FC<Props> = ({ status, onConnect, onDisconne
     }
   };
 
+  const pastePairingInvitation = async () => {
+    setBusy(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const payload = parsePairingInvitation(pairingText.trim());
+      const pairedToken = await exchangeServerPairingCode(payload.serverUrl, payload.code);
+      setServerUrl(payload.serverUrl);
+      setToken(pairedToken);
+      setPairingText('');
+      setManualSetupOpen(false);
+      setSuccess('Server paired. Choose Use server data to join the existing workspace.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not pair with the server.');
+    } finally { setBusy(false); }
+  };
+
   /** Read the mobile camera barcode, validate the pairing payload, and exchange its code to connect the phone. */
   const scanPairingQr = async () => {
     setBusy(true);
@@ -247,10 +266,7 @@ export const ServerSyncPanel: React.FC<Props> = ({ status, onConnect, onDisconne
       const { barcodes } = await BarcodeScanner.scan({ formats: [BarcodeFormat.QrCode], autoZoom: true });
       const raw = barcodes[0]?.rawValue;
       if (!raw) throw new Error('No QR code was read. Try again with the QR fully in view.');
-      const payload = JSON.parse(raw) as { type?: unknown; version?: unknown; serverUrl?: unknown; code?: unknown };
-      if (payload.type !== 'brufin-pair' || payload.version !== 1 || typeof payload.serverUrl !== 'string' || typeof payload.code !== 'string') {
-        throw new Error('This is not a valid BruFin pairing QR.');
-      }
+      const payload = parsePairingInvitation(raw);
       if (payload.serverUrl.toLowerCase().startsWith('http://') && !allowHttp) {
         throw new Error('This QR uses HTTP. Enable “Allow HTTP for trusted LAN/VPN” below before scanning again.');
       }
@@ -352,7 +368,14 @@ export const ServerSyncPanel: React.FC<Props> = ({ status, onConnect, onDisconne
             <button type="button" disabled={busy} onClick={() => void scanPairingQr()} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brufin-accent-bg)] px-3 py-3 text-xs font-bold text-white hover:bg-[var(--brufin-accent-bg-hover)] disabled:opacity-50"><ScanLine className="h-4 w-4" />{busy ? 'Connecting…' : 'Scan server QR'}</button>
             <button type="button" onClick={() => setManualSetupOpen((open) => !open)} className="w-full py-1 text-xs font-semibold text-slate-500 underline decoration-dotted underline-offset-2 dark:text-slate-400">{manualSetupOpen ? 'Hide manual setup' : 'Set up manually instead'}</button>
           </>}
-          {!Capacitor.isNativePlatform() && bootstrapAvailable && <div className="space-y-2 rounded-xl border border-[var(--brufin-accent-border)]/25 bg-[var(--brufin-warm-soft)] p-3">
+          {!Capacitor.isNativePlatform() && !token && <div className="space-y-2 rounded-xl border border-[var(--brufin-line)] p-3">
+            <label className="block space-y-1.5"><span className="text-xs font-bold text-slate-800 dark:text-slate-100">Pairing invitation</span>
+              <textarea value={pairingText} onChange={event => setPairingText(event.target.value)} rows={3} autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Paste the invitation from your BruFin server console" className="w-full rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-canvas)] px-3 py-2.5 text-xs text-slate-800 dark:text-slate-100" />
+            </label>
+            <button type="button" disabled={busy || !pairingText.trim()} onClick={() => void pastePairingInvitation()} className="w-full rounded-xl bg-[var(--brufin-accent-bg)] px-3 py-3 text-xs font-bold text-white disabled:opacity-50">Pair with invitation</button>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Use a fresh invitation from the server console. iPhone and hosted web apps need a reachable HTTPS server (Tailscale Serve or your own domain).</p>
+          </div>}
+          {!Capacitor.isNativePlatform() && bootstrapAvailable && !token && <div className="space-y-2 rounded-xl border border-[var(--brufin-accent-border)]/25 bg-[var(--brufin-warm-soft)] p-3">
             <div>
               <p className="text-xs font-bold text-slate-800 dark:text-[var(--brufin-on-dark)]">First time on this server?</p>
               <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">Set it up here, then open Settings to show a QR code for BruFin on your phone. No token lookup needed.</p>
@@ -362,13 +385,14 @@ export const ServerSyncPanel: React.FC<Props> = ({ status, onConnect, onDisconne
             <button type="button" onClick={() => setManualSetupOpen(true)} className="w-full py-0.5 text-xs font-semibold text-slate-500 underline decoration-dotted underline-offset-2 dark:text-slate-400">Use an access token instead</button>
           </div>}
           {!Capacitor.isNativePlatform() && checkingBootstrap && !bootstrapAvailable && <p className="text-xs text-slate-500 dark:text-slate-400">Checking whether this server needs first-time setup…</p>}
+          {!Capacitor.isNativePlatform() && !manualSetupOpen && !token && <button type="button" onClick={() => setManualSetupOpen(true)} className="w-full py-1 text-xs font-semibold text-slate-500 underline">Use an access token instead</button>}
           {manualSetupOpen && <div className="space-y-2">
             <label className="block space-y-1.5"><span className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Server URL</span><input value={serverUrl} onChange={(event) => setServerUrl(event.target.value)} placeholder={allowHttp ? 'http://192.168.1.20:8780' : 'https://brufin.example.com'} inputMode="url" autoCapitalize="none" autoCorrect="off" className="w-full rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-canvas)] px-3 py-2.5 text-xs text-slate-800 outline-none focus:border-[var(--brufin-accent-border)] dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface-alt)] dark:text-[var(--brufin-on-dark)]" />{!Capacitor.isNativePlatform() && isLoopbackAddress(serverUrl) && <span className="block text-xs leading-relaxed text-amber-700 dark:text-amber-300">For phone pairing, open this page with the server’s LAN/VPN address; localhost only works on this computer.</span>}</label>
             <label className="block space-y-1.5"><span className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Access token</span><input value={token} onChange={(event) => setToken(event.target.value)} type="password" autoComplete="current-password" placeholder="Server access token" className="w-full rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-canvas)] px-3 py-2.5 text-xs text-slate-800 outline-none focus:border-[var(--brufin-accent-border)] dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface-alt)] dark:text-[var(--brufin-on-dark)]" /></label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><button type="button" disabled={busy || !serverUrl || !token} onClick={() => void connect('server')} className="flex items-center justify-center gap-1.5 rounded-xl border border-[var(--brufin-line)] px-3 py-2.5 text-xs font-bold text-slate-700 hover:border-[var(--brufin-accent-border)] dark:border-[var(--brufin-line)] dark:text-slate-200 disabled:opacity-50"><Cloud className="h-3.5 w-3.5" />Use server data</button><button type="button" disabled={busy || !serverUrl || !token} onClick={() => { if (confirm('Upload this device’s current BruFin data to the server? If the server already has data, its current snapshot will be replaced.')) void connect('device'); }} className="flex items-center justify-center gap-1.5 rounded-xl bg-[var(--brufin-accent-bg)] px-3 py-2.5 text-xs font-bold text-white hover:bg-[var(--brufin-accent-bg-hover)] disabled:opacity-50"><ShieldCheck className="h-3.5 w-3.5" />Upload this device</button></div>
             {!Capacitor.isNativePlatform() && <button type="button" disabled={busy || !serverUrl || !token} onClick={() => void makePairingQr()} className="flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--brufin-line)] px-3 py-2.5 text-xs font-bold text-slate-700 hover:border-[var(--brufin-accent-border)] dark:border-[var(--brufin-line)] dark:text-slate-200 disabled:opacity-50"><QrCode className="h-4 w-4" />Generate phone pairing QR</button>}
           </div>}
-          {serverUrl && token && !status.configured && <div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><button type="button" disabled={busy} onClick={() => void connect('server')} className="flex items-center justify-center gap-1.5 rounded-xl border border-[var(--brufin-line)] px-3 py-2.5 text-xs font-bold text-slate-700 hover:border-[var(--brufin-accent-border)] dark:border-[var(--brufin-line)] dark:text-slate-200 disabled:opacity-50"><Cloud className="h-3.5 w-3.5" />Use server data</button><button type="button" disabled={busy} onClick={() => { if (confirm('Upload this device’s current BruFin data to the server? If the server already has data, its current snapshot will be replaced.')) void connect('device'); }} className="flex items-center justify-center gap-1.5 rounded-xl bg-[var(--brufin-accent-bg)] px-3 py-2.5 text-xs font-bold text-white hover:bg-[var(--brufin-accent-bg-hover)] disabled:opacity-50"><ShieldCheck className="h-3.5 w-3.5" />Upload this device</button></div>}
+          {serverUrl && token && !manualSetupOpen && !status.configured && <div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><button type="button" disabled={busy} onClick={() => void connect('server')} className="flex items-center justify-center gap-1.5 rounded-xl border border-[var(--brufin-line)] px-3 py-2.5 text-xs font-bold text-slate-700 hover:border-[var(--brufin-accent-border)] dark:border-[var(--brufin-line)] dark:text-slate-200 disabled:opacity-50"><Cloud className="h-3.5 w-3.5" />Use server data</button><button type="button" disabled={busy} onClick={() => { if (confirm('Upload this device’s current BruFin data to the server? If the server already has data, its current snapshot will be replaced.')) void connect('device'); }} className="flex items-center justify-center gap-1.5 rounded-xl bg-[var(--brufin-accent-bg)] px-3 py-2.5 text-xs font-bold text-white hover:bg-[var(--brufin-accent-bg-hover)] disabled:opacity-50"><ShieldCheck className="h-3.5 w-3.5" />Upload this device</button></div>}
         </div>
       ) : (
         <div className="space-y-2">

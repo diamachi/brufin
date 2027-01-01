@@ -45,6 +45,11 @@ export function UpdateSettings({ update }: { update: WebUpdate }) {
 }
 
 const highlights: Record<string, string[]> = {
+  '0.9.6': [
+    'Docker now opens a dedicated sync console by default. Enable web mode to keep the finance dashboard.',
+    'Pair Android by scanning a QR, or paste a one-time pairing invitation on iPhone and web.',
+    'The app and server display their release versions.',
+  ],
   '0.9.5': [
     'Tap a slice in the expense chart to see transactions. Scroll the top three categories to see more.',
     'Compare monthly totals in Bank & cash. Mark a card bill paid to reset its displayed balance and keep your spending history.',

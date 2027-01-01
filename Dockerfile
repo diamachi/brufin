@@ -5,7 +5,7 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+RUN npm run build && npm run build:server
 
 FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -13,15 +13,19 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     BRUFIN_HOST=0.0.0.0 \
     BRUFIN_PORT=8080 \
     BRUFIN_DATA_DIR=/data \
-    BRUFIN_WEB_DIR=/app/web
+    BRUFIN_WEB_DIR=/app/web \
+    BRUFIN_CONSOLE_DIR=/app/console \
+    BRUFIN_MODE=server
 # Create an unprivileged runtime user. The entrypoint fixes /data ownership when
 # upgrading from older root-run images or using bind mounts, then drops privileges.
 RUN groupadd --gid 1000 brufin \
     && useradd --uid 1000 --gid brufin --home-dir /app --shell /usr/sbin/nologin brufin
 WORKDIR /app
+COPY package.json /app/package.json
 COPY server/app.py /app/server/app.py
 COPY server/entrypoint.sh /app/server/entrypoint.sh
 COPY --from=web-build /src/dist /app/web
+COPY --from=web-build /src/server-dist /app/console
 RUN mkdir -p /data && chown -R brufin:brufin /app /data && chmod +x /app/server/entrypoint.sh
 EXPOSE 8080
 VOLUME ["/data"]

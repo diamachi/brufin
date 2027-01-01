@@ -1,5 +1,5 @@
 import { validateSnapshot } from './validateData';
-import { browserDemoOnly } from './installMode';
+import { browserDemoOnly, isIOSDevice } from './installMode';
 /**
  * Optional server synchronization: tracks the common revision, merges local and remote snapshots, and preserves unresolved conflicts for user choice. Standalone use does not require this module to contact a server.
  */
@@ -120,7 +120,13 @@ function assertHttpServerAllowed(serverUrl: string): void {
   if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password || parsed.search || parsed.hash) {
     throw new Error('Use a direct server URL without embedded credentials, query parameters or fragments.');
   }
-  if (!Capacitor.isNativePlatform() || parsed.protocol !== 'http:') return;
+  if (parsed.protocol !== 'http:') return;
+  if (!Capacitor.isNativePlatform()) {
+    if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
+      throw new Error('This web app requires an HTTPS BruFin server. Use Tailscale Serve (no purchased domain needed), or your own HTTPS reverse proxy.');
+    }
+    return;
+  }
   if (!isHttpServerAllowed()) {
     throw new Error('This server uses HTTP. Turn on “Allow HTTP for trusted LAN/VPN” before connecting. HTTP does not encrypt your BruFin data or access token.');
   }
@@ -236,7 +242,7 @@ async function request<T>(path: string, init: RequestInit = {}, config = parseCo
         'Content-Type': 'application/json',
         'X-BruFin-Client-Id': config.clientId,
         'X-BruFin-Device-Name': getServerDeviceName(),
-        'X-BruFin-Platform': Capacitor.getPlatform(),
+        'X-BruFin-Platform': Capacitor.isNativePlatform() ? Capacitor.getPlatform() : isIOSDevice() ? 'ios' : 'web',
         ...init.headers,
       },
     });
@@ -360,7 +366,21 @@ export async function createServerPairingCode(serverUrlInput: string, tokenInput
   return { code: payload.code as string, expiresAt: payload.expiresAt as number };
 }
 
-/** Exchange the scanned pairing code for server credentials so the phone can establish its connection. */
+/** Parse the same one-time invitation in the Android QR scanner and the iPhone/web paste flow. */
+export function parsePairingInvitation(raw: string): { serverUrl: string; code: string } {
+  try {
+    const payload = JSON.parse(raw) as { type?: unknown; version?: unknown; serverUrl?: unknown; code?: unknown };
+    if (payload.type !== 'brufin-pair' || payload.version !== 1 || typeof payload.serverUrl !== 'string'
+      || typeof payload.code !== 'string' || !/^[A-Za-z0-9_-]{30,128}$/.test(payload.code)) throw new Error();
+    const parsed = new URL(payload.serverUrl);
+    if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password || parsed.search || parsed.hash) throw new Error();
+    return { serverUrl: payload.serverUrl.replace(/\/+$/, ''), code: payload.code };
+  } catch {
+    throw new Error('This is not a valid BruFin pairing invitation. Generate a new invitation in the server console.');
+  }
+}
+
+/** Exchange a one-time pairing code for server credentials so the client can establish its connection. */
 export async function exchangeServerPairingCode(serverUrlInput: string, code: string): Promise<string> {
   const serverUrl = serverUrlInput.trim().replace(/\/+$/, '');
   if (!/^https?:\/\//i.test(serverUrl)) throw new Error('The pairing QR contains an invalid server URL.');

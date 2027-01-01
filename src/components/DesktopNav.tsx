@@ -2,6 +2,7 @@
  * Desktop navigation: renders available destinations and highlights the active application section.
  */
 import React from 'react';
+import { version } from '../../package.json';
 import {
   Banknote, CreditCard, LayoutDashboard, Plus, ReceiptText, Settings, Smartphone, TrendingUp, Wallet,
 } from 'lucide-react';
@@ -31,7 +32,7 @@ const DesktopNavComponent: React.FC<Props> = ({ activeTab, onTabChange, onOpenQu
       <BruFinLogo className="h-10 w-10" />
       <div>
         <h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-[var(--brufin-on-dark)]">BruFin</h1>
-        <p className="text-xs font-medium text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">Brewing calm finances</p>
+        <p className="text-xs font-medium text-slate-500 dark:text-[var(--brufin-muted-on-dark)]">Web app · v{version}</p>
       </div>
     </div>
     <button onClick={onOpenQuickAdd} data-tour="quick-add" className="mb-6 flex h-11 items-center justify-center gap-2 rounded-2xl bg-[var(--brufin-accent-bg)] text-sm font-bold text-white shadow-md shadow-[var(--brufin-accent-bg)]/20 transition hover:bg-[var(--brufin-accent-bg-hover)] active:scale-[0.98]">

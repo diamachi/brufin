@@ -21,6 +21,14 @@ from urllib.parse import unquote, urlparse
 
 DATA_DIR = Path(os.environ.get("BRUFIN_DATA_DIR", "/data"))
 WEB_DIR = Path(os.environ.get("BRUFIN_WEB_DIR", "/app/web"))
+CONSOLE_DIR = Path(os.environ.get("BRUFIN_CONSOLE_DIR", "/app/console"))
+MODE = os.environ.get("BRUFIN_MODE", "server").strip().lower()
+if MODE not in {"server", "web"}:
+    raise SystemExit("BRUFIN_MODE must be server or web")
+try:
+    VERSION = json.loads((Path(__file__).resolve().parents[1] / "package.json").read_text(encoding="utf-8"))["version"]
+except (OSError, ValueError, KeyError):
+    VERSION = "development"
 DB_PATH = DATA_DIR / "brufin.sqlite3"
 HOST = os.environ.get("BRUFIN_HOST", "0.0.0.0")
 PORT = int(os.environ.get("BRUFIN_PORT", "8080"))
@@ -31,7 +39,7 @@ ALLOWED_ORIGINS = {
     value.strip()
     for value in os.environ.get(
         "BRUFIN_ALLOWED_ORIGINS",
-        "http://localhost,https://localhost,capacitor://localhost,http://127.0.0.1,http://localhost:5173,http://127.0.0.1:5173",
+        "http://localhost,https://localhost,capacitor://localhost,http://127.0.0.1,http://localhost:5173,http://127.0.0.1:5173,https://diamachi.github.io",
     ).split(",")
     if value.strip()
 }
@@ -307,7 +315,7 @@ def json_response(handler: BaseHTTPRequestHandler, status: int, value: object) -
 
 
 class BruFinHandler(BaseHTTPRequestHandler):
-    server_version = "BruFin/1"
+    server_version = f"BruFin/{VERSION}"
 
     def log_message(self, format: str, *args: object) -> None:
         # Avoid logging request headers, payloads, tokens, or finance data.
@@ -370,6 +378,8 @@ class BruFinHandler(BaseHTTPRequestHandler):
                 bootstrap_available = is_bootstrap_available(db)
             json_response(self, 200, {
                 "ok": True,
+                "version": VERSION,
+                "mode": MODE,
                 "authConfigured": bool(API_TOKEN),
                 "bootstrapAvailable": bootstrap_available,
             })
@@ -400,7 +410,10 @@ class BruFinHandler(BaseHTTPRequestHandler):
                 ]
             json_response(self, 200, {"devices": devices})
             return
-        self.serve_web(path)
+        if path.startswith("/api/"):
+            json_response(self, 404, {"error": "Not found"})
+            return
+        self.serve_ui(path)
 
     def do_HEAD(self) -> None:
         """Return resource headers without a response body, using the same static hosting path as GET."""
@@ -411,7 +424,7 @@ class BruFinHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        self.serve_web(path, head_only=True)
+        self.serve_ui(path, head_only=True)
 
     def do_POST(self) -> None:
         """Route setup, pairing, and snapshot writes. Validate payloads and enforce revision checks before committing shared state."""
@@ -600,28 +613,60 @@ class BruFinHandler(BaseHTTPRequestHandler):
             db.execute("COMMIT")
         json_response(self, 200, state)
 
-    def serve_web(self, request_path: str, head_only: bool = False) -> None:
+    def serve_ui(self, path: str, head_only: bool = False) -> None:
+        """Keep the sync console separate from the optional finance dashboard."""
+        if path == "/server" or (MODE == "server" and path in {"/", "/index.html"}):
+            self.send_response(302)
+            self.send_header("Location", "/server/")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if path.startswith("/server/"):
+            self.serve_web(path[len("/server/"):], head_only, CONSOLE_DIR, fallback=False)
+            return
+        if MODE == "server":
+            # An older dashboard PWA may still have a registered service worker on this origin.
+            # Retire only that registration, leaving all on-device finance data untouched.
+            if path == "/sw.js":
+                body = b"self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', event => event.waitUntil(self.registration.unregister()));"
+                self.send_response(200)
+                self.send_header("Content-Type", "application/javascript; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                if not head_only:
+                    self.wfile.write(body)
+                return
+            self.send_error(404)
+            return
+        self.serve_web(path, head_only, WEB_DIR)
+
+    def serve_web(self, request_path: str, head_only: bool = False, root: Path | None = None, fallback: bool = True) -> None:
         """Resolve a requested asset beneath the web root, prevent path traversal, and serve the dashboard fallback for client routes."""
+        root = WEB_DIR if root is None else root
         relative = unquote(request_path).lstrip("/")
-        candidate = (WEB_DIR / relative).resolve()
+        candidate = (root / relative).resolve()
         try:
-            candidate.relative_to(WEB_DIR.resolve())
+            candidate.relative_to(root.resolve())
         except ValueError:
             self.send_error(404)
             return
         if candidate.is_dir():
             candidate = candidate / "index.html"
+        if not candidate.is_file() and fallback:
+            candidate = root / "index.html"
         if not candidate.is_file():
-            candidate = WEB_DIR / "index.html"
-        if not candidate.is_file():
-            self.send_error(503, "Web app has not been built")
+            self.send_error(503 if fallback else 404, "UI resource not found")
             return
         body = candidate.read_bytes()
         content_type = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
         self.send_response(200)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
-        if candidate.name in ("index.html", "version.json", "sw.js"):
+        if not fallback:
+            self.send_header("Cache-Control", "no-store")
+        elif candidate.name in ("index.html", "version.json", "sw.js"):
             self.send_header("Cache-Control", "no-cache")
         else:
             self.send_header("Cache-Control", "public, max-age=31536000, immutable")
@@ -637,7 +682,7 @@ def main() -> None:
     initialize_db()
     server = ThreadingHTTPServer((HOST, PORT), BruFinHandler)
     server.daemon_threads = True
-    print(f"BruFin self-hosted server listening on {HOST}:{PORT}")
+    print(f"BruFin v{VERSION} listening on {HOST}:{PORT} ({MODE} mode)")
     server.serve_forever()
 
 

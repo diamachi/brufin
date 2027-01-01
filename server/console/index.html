@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#162b29">
+  <title>BruFin Server</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand"><span class="mark" aria-hidden="true">B</span><div><h1>BruFin Server</h1><p>Private sync console</p></div></div>
+      <div class="meta"><span id="health" role="status">Checking server…</span><span id="version">Version unknown</span></div>
+    </header>
+    <div class="intro"><h2>Device synchronization</h2><p>Pair Android, iPhone and web clients to your shared finance workspace. This console never opens or edits the finance database.</p></div>
+    <section class="panel" id="signin">
+      <h2>Unlock server management</h2>
+      <p>Use the private server access token to view connected devices and generate one-time pairing invitations.</p>
+      <form id="login" method="post">
+        <label for="token">Server access token</label>
+        <div class="row"><input id="token" type="password" autocomplete="off" required placeholder="Paste access token"><button>Unlock</button></div>
+      </form>
+      <p class="hint">In Portainer, open the container console and run <code>cat /data/api-token</code>.
+        With Compose: <code>docker compose exec brufin cat /data/api-token</code>.</p>
+      <button id="bootstrap" type="button" class="secondary" hidden>Claim empty server (trusted LAN only)</button>
+    </section>
+    <div id="management" hidden>
+      <div class="toolbar"><span id="mode"></span><button id="lock" type="button" class="secondary">Lock console</button></div>
+      <div class="columns">
+        <section class="panel">
+          <h2>Add a device</h2>
+          <p>Generate a fresh invitation for each device. It expires after five minutes and can be exchanged only once.</p>
+          <label for="address">Address clients can reach</label>
+          <input id="address" type="url" spellcheck="false" autocomplete="off" required>
+          <p class="hint">Use a private LAN/VPN address for Android or an HTTPS endpoint for iPhone and hosted web clients. Tailscale Serve can provide a private HTTPS address without a purchased domain.</p>
+          <button id="generate" type="button">Generate pairing invitation</button>
+          <div id="invitation" hidden>
+            <img id="qr" alt="One-time pairing QR code" width="260" height="260">
+            <p id="expires" class="status"></p>
+            <label for="invite-text">Pairing invitation for iPhone / web</label>
+            <textarea id="invite-text" readonly rows="3" spellcheck="false"></textarea>
+            <button id="copy" type="button" class="secondary">Copy invitation</button>
+          </div>
+          <ol><li>Android: in BruFin, open Settings → Sync &amp; data → Scan server QR.</li><li>iPhone: install BruFin from Safari to your Home Screen. In iPhone or web app Settings → Sync &amp; data, paste a pairing invitation.</li><li>Choose <strong>Use server data</strong> to join an existing workspace. Back up local records before replacing them.</li></ol>
+        </section>
+        <section class="panel">
+          <div class="section-top"><h2>Connected devices</h2><button id="refresh" type="button" class="secondary">Refresh</button></div>
+          <p id="device-count" role="status">Loading devices…</p>
+          <ul id="devices"></ul>
+          <p class="hint">Online means the device contacted the server within the last 90 seconds. Offline edits sync when a client reconnects. Conflicts are resolved in the client app.</p>
+        </section>
+      </div>
+    </div>
+    <p id="message" role="status" aria-live="polite"></p>
+    <footer><a id="dashboard" href="/" hidden>Open finance dashboard</a><span id="http-warning" hidden>HTTP is unencrypted. Use only on a trusted private network.</span><a href="https://diamachi.github.io/brufin/" target="_blank" rel="noreferrer">Get BruFin apps</a></footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
