@@ -403,6 +403,11 @@ export const SettingsModal: React.FC<Props> = ({
                 }`}
               >
                 {tab.label}
+                {tab.id === 'cards' && (
+                  <span className="ml-1 inline-flex shrink-0 items-center rounded-full bg-[var(--brufin-accent-bg)] px-1.5 py-0.5 text-xs text-white">
+                    {creditCards.length || <Plus size={13} aria-label="Add your first card" />}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -454,9 +459,25 @@ export const SettingsModal: React.FC<Props> = ({
                   <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">Make BruFin yours</h3>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  BruFin starts with sensible defaults. Add the categories, payment channels, and recurring bills you actually use.
+                  BruFin starts with sensible defaults. Add the categories, credit cards, payment methods and recurring bills you actually use.
                 </p>
                 <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => { goToSection('cards'); if (!creditCards.length) setEditor('new'); }}
+                    className="group flex w-full items-center gap-2.5 rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-canvas)]/60 p-2.5 text-left transition-colors hover:border-[var(--brufin-accent-border)] hover:bg-[var(--brufin-canvas)] dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface-alt)]/60 dark:hover:bg-[var(--brufin-surface-alt)] cursor-pointer sm:gap-3"
+                  >
+                    <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--brufin-accent-bg)]/15 text-[var(--brufin-accent-ink)] sm:flex">
+                      <CreditCard className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-bold text-slate-800 dark:text-slate-200">{creditCards.length ? 'Credit cards' : 'Add your first credit card'}</span>
+                      <span className="block text-xs text-slate-500 dark:text-slate-400">
+                        Saved cards appear under Payment & cards when you add an expense.
+                      </span>
+                    </span>
+                    <ChevronRight className="hidden h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 sm:block" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => goToSection('budget', 'settings-categories')}

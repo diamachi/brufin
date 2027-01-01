@@ -229,8 +229,8 @@ export const GuidedTour: React.FC<Props> = ({ isOpen, isDemoMode = false, onClos
   const Icon = step.icon;
   const isFinalStep = stepIndex === FINAL_STEP_INDEX;
   const finalBody = isDemoMode
-    ? 'The dashboard is filled with sample records. Explore freely, then use “Clear & Start Fresh” when you are ready for your own data. Make BruFin yours to add categories and payment methods that fit your life.'
-    : 'Start with one transaction, or look around first. Make BruFin yours to add custom categories, payment methods, and recurring bills, and replay this tour anytime from Settings → General.';
+    ? 'The dashboard is filled with sample records. Explore freely, then use “Clear & Start Fresh” when you are ready for your own data. Make BruFin yours to add credit cards and payment methods that fit your life.'
+    : 'Start with one transaction, or look around first. Make BruFin yours to add credit cards, categories and recurring bills, and replay this tour anytime from Settings → General.';
 
   const goNext = () => setStepIndex((current) => Math.min(current + 1, FINAL_STEP_INDEX));
   const goBack = () => setStepIndex((current) => Math.max(current - 1, 0));

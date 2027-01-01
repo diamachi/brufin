@@ -473,7 +473,19 @@ export const QuickAddModal: React.FC<Props> = ({
           </div>
 
           <details className="bf-choice">
-            <summary><span id="quick-add-payment-label">{type === 'Expense' ? 'Payment & cards' : 'Payment'}</span><b>{paymentMode==='Other' && customPaymentMode || paymentMode}</b></summary>
+            <summary className="py-2">
+              <span id="quick-add-payment-label">
+                {type === 'Expense' ? 'Payment & cards' : 'Payment'}
+                {type === 'Expense' && (
+                  <small className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-[var(--brufin-accent-ink)]">
+                    <CategoryIcon name="CreditCard" className="h-3.5 w-3.5" />
+                    {creditCards.length === 0 ? 'Add your first card'
+                      : creditCards.length === 1 ? '1 card available' : `${creditCards.length} cards available`}
+                  </small>
+                )}
+              </span>
+              <b>{paymentMode === 'Other' && customPaymentMode || paymentMode}</b>
+            </summary>
             {type === 'Expense' && (
               <div role="group" aria-label="Credit cards" className="mb-3 space-y-2 border-b border-[var(--brufin-line)] pb-3">
                 <div className="flex items-center justify-between gap-2">
