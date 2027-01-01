@@ -160,6 +160,7 @@ class SnapshotTest(unittest.TestCase):
             handler.wfile = io.BytesIO()
             handler.serve_ui("/server/")
             self.assertEqual(handler.wfile.getvalue(), b"Sync console")
+            handler.wfile = io.BytesIO()
             handler.serve_ui("/assets/web.js")
             self.assertEqual(handler.wfile.getvalue(), b"Finance app")
             handler.serve_ui("/server/../web/index.html")
