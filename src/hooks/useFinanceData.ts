@@ -139,9 +139,10 @@ export function useFinanceData(showToast: ToastFn) {
   const handleUpdateCreditCards = useCallback(async (cards: CreditCard[]) => {
     if (!(await persistWrite(saveCreditCards(cards)))) return false;
     setCreditCards(cards);
-    showToast('Credit cards updated');
+    const added = cards.find(card => !creditCards.some(old => old.id === card.id));
+    showToast(added ? added.shortName + ' is ready to use in Payment & cards' : 'Credit cards updated');
     return true;
-  }, [persistWrite, showToast]);
+  }, [creditCards, persistWrite, showToast]);
 
   const handleUpdatePaymentMethods = useCallback(async (methods: PaymentMethodItem[]): Promise<boolean> => {
     if (!(await persistWrite(savePaymentMethods(methods)))) return false;

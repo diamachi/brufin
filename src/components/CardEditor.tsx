@@ -1,3 +1,4 @@
+import { decide } from './decision';
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CreditCard as CardIcon, Trash2, X } from 'lucide-react';
@@ -14,11 +15,13 @@ export interface CardActions {
 
 export async function removeCard(card: CreditCard, { plans, creditCards, onUpdateCreditCards }: CardActions) {
   if (plans.some(p => p.kind === 'bill' && p.cardId === card.id)) {
-    alert('Remove the saved payments for this card in Plan before deleting the card.');
+    await decide('Review saved bill payments for ' + card.shortName + ' in Plan before removing this card.');
     return false;
   }
-  if (!confirm(`Remove ${card.shortName} from your cards and expense payment options? Existing expenses will stay in your history.`)) return false;
-  return onUpdateCreditCards(creditCards.filter(c => c.id !== card.id));
+  if (!await decide(`Remove ${card.shortName} from your cards and expense payment options? Existing expenses will stay in your history.`, "Remove card")) return false;
+  const saved = await onUpdateCreditCards(creditCards.filter(c => c.id !== card.id));
+  if (!saved) await decide('Card removal failed. Check storage and try again.');
+  return saved;
 }
 
 interface Props extends CardActions {
@@ -28,7 +31,9 @@ interface Props extends CardActions {
 }
 
 export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCard, onClose, onAdded }: Props) {
-  const dialogRef = useModalDialog<HTMLDivElement>(true, onClose);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const dialogRef = useModalDialog<HTMLDivElement>(true, () => { if (!busy) onClose(); });
   const [formBank, setFormBank] = useState(editingCard?.bank ?? '');
   const [formShortName, setFormShortName] = useState(editingCard?.shortName ?? '');
   const [formLast4, setFormLast4] = useState(editingCard?.last4 ?? '');
@@ -38,6 +43,10 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
 
   const handleSaveCard = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
     const shortNameClean = formShortName.trim();
     const bankClean = formBank.trim() || 'Bank';
     const limitNum = Number(formLimit);
@@ -46,13 +55,13 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
 
     if (!shortNameClean) return;
     if (cardForPayment(creditCards.filter(c => c.id !== editingCard?.id), shortNameClean)) {
-      alert('Choose a different nickname. This one belongs to another card or its history.');
+      setError('Choose a different nickname. This one belongs to another card or its history.');
       return;
     }
 
     if (editingCard) {
       if (stmtDayNum !== editingCard.statementDay && plans.some(p => p.kind === 'bill' && p.cardId === editingCard.id)
-          && !confirm('Changing the statement day changes cycle dates. Previously recorded payments stay under their original dates in Plan. Continue?')) return;
+          && !await decide('Changing the statement day changes cycle dates. Previously recorded payments stay under their original dates in Plan.', 'Change day')) return;
       const updated = creditCards.map((c) =>
         c.id === editingCard.id
           ? {
@@ -69,7 +78,7 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
             }
           : c
       );
-      if (!(await onUpdateCreditCards(updated))) return;
+      if (!(await onUpdateCreditCards(updated))) return setError('Could not save this card. Check storage and retry.');
     } else {
       const newCard: CreditCard = {
         id: `card_${Date.now()}`,
@@ -82,10 +91,11 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
         cardTone,
       };
       const updated = [...creditCards, newCard];
-      if (!(await onUpdateCreditCards(updated))) return;
+      if (!(await onUpdateCreditCards(updated))) return setError('Could not save this card. Check storage and retry.');
       onAdded?.(newCard);
     }
     onClose();
+    } finally { setBusy(false); }
   };
 
   return createPortal(
@@ -108,7 +118,7 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
           </button>
         </div>
 
-        <form onSubmit={handleSaveCard} className="space-y-3.5">
+        <form aria-busy={busy} onSubmit={handleSaveCard} className="space-y-3.5">
           <div>
             <label htmlFor="formShortName" className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
               Card nickname <span className="text-rose-700 dark:text-rose-300">*</span>
@@ -216,13 +226,14 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
                 Cancel
               </button>
               <button
-                type="submit"
+                disabled={busy} type="submit"
                 className="px-5 py-2 rounded-xl bg-[var(--brufin-accent-bg)] hover:bg-[var(--brufin-accent-bg-hover)] text-white text-xs font-bold shadow-sm transition-all"
               >
                 Save Card
               </button>
             </div>
           </div>
+        {error && <p role="alert">{error}</p>}
         </form>
       </div>
     </div>,

@@ -765,3 +765,41 @@ html[data-private] :is(input[type=number],input[inputmode=decimal],input[inputmo
 .bf-choice[open] summary:after {transform:rotate(225deg)}
 
 .bill-paid {background:var(--brufin-positive-soft); color:var(--brufin-positive-ink); border-color:var(--brufin-positive-border)}
+
+.bf-decision {
+  margin: auto;
+  background: var(--brufin-canvas);
+  color: inherit;
+  width: min(26rem, 94vw);
+  border-radius: 1.5rem;
+  padding: 1.25rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.bf-decision p { margin-bottom: 1rem; }
+.bf-decision::backdrop { background: rgb(0 0 0 / .62); }
+.bf-decision button, .bf-btn, [role=dialog] button, .bf-choice summary, .bf-options button {
+  min-height: 44px;
+}
+.bf-options { display:flex; gap:.45rem; flex-wrap:wrap; align-items:center; }
+.bf-options button {
+  font-size:.875rem;
+  padding:.45rem .75rem;
+  border:1px solid var(--brufin-line);
+  border-radius:1rem;
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+.bf-options button[aria-pressed=true] { border-color:var(--brufin-accent-ink); font-weight:700; }
+.bf-options button[aria-pressed=true]::before { content:'✓ '; }
+:focus-visible { outline: 2px solid var(--brufin-accent-ink); outline-offset:2px; }
+.dashboard-container, .bf-numbers { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+[role=dialog] p.text-xs { font-size:.875rem; }
+@media(max-width:640px) {
+  .bf-decision { margin:auto auto 0; width:100%; padding-bottom:calc(1rem + env(safe-area-inset-bottom)); }
+  .bf-settings { padding:0; }
+  .bf-settings > [role=dialog] { height:100dvh; max-height:100dvh; border-radius:0; padding-block:var(--app-safe-top,0px) var(--app-safe-bottom,0px); }
+}
+@media(prefers-reduced-motion:reduce) {
+  *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+}
