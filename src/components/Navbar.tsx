@@ -2,7 +2,7 @@
  * Top navigation: selects the month, opens settings, changes theme, and toggles diagnostics through parent actions.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Settings, Calendar, ChevronDown, HelpCircle, Check, Eye, EyeOff, Search, CalendarRange } from 'lucide-react';
+import { Settings, Calendar, ChevronDown, HelpCircle, Check, Eye, EyeOff, Search, Target } from 'lucide-react';
 import { version } from '../../package.json';
 import { formatMonthYear, formatMonthYearShort } from '../utils/dateUtils';
 
@@ -99,7 +99,7 @@ const NavbarComponent: React.FC<Props> = ({
       >
         <div className="app-header-grid max-w-7xl mx-auto grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-0.5 sm:gap-2">
         {/* Brand (tablet/phone) / current section (desktop sidebar layout) */}
-        <div className="relative flex min-w-0 items-center">
+        <div className="bf-brand relative flex min-w-0 items-center">
           {pageTitle && (
             <h1 className="hidden min-w-0 break-words text-base font-black tracking-tight text-slate-900 dark:text-[var(--brufin-on-dark)] lg:block">
               {pageTitle}
@@ -119,7 +119,7 @@ const NavbarComponent: React.FC<Props> = ({
               <BruFinLogo className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
             </button>
 
-            <div className="min-w-0">
+            <div className="bf-wordmark min-w-0">
               <div className="flex items-center space-x-1.5">
                 <span className="hidden sm:inline text-base sm:text-lg font-black leading-none tracking-tight text-slate-900 dark:text-[var(--brufin-on-dark)] shrink-0">
                   BruFin
@@ -148,7 +148,7 @@ const NavbarComponent: React.FC<Props> = ({
         </div>
 
         {/* Centered global month filter */}
-        <div className="relative flex items-center justify-self-center" ref={monthMenuRef}>
+        <div className="bf-month relative flex items-center justify-self-center" ref={monthMenuRef}>
             <button
               ref={monthTriggerRef}
               type="button"
@@ -158,10 +158,10 @@ const NavbarComponent: React.FC<Props> = ({
               aria-haspopup="listbox"
               aria-expanded={isMonthMenuOpen}
               aria-controls="month-selector-listbox"
-              className="flex h-9 w-[108px] items-center gap-1 rounded-xl border border-[var(--brufin-line)] bg-white/95 px-1.5 text-left text-xs font-semibold text-slate-800 shadow-sm transition-colors hover:border-[var(--brufin-accent-border)] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brufin-accent-ink)]/50 dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface)] dark:text-[var(--brufin-on-dark)] dark:hover:border-[var(--brufin-line)] dark:hover:bg-[var(--brufin-surface-alt)] min-[380px]:w-[112px] min-[380px]:h-10 min-[380px]:w-[118px] min-[380px]:gap-1.5 min-[380px]:px-2 sm:h-11 sm:w-[152px] sm:gap-2 sm:px-2.5"
+              className="bf-month-trigger"
             >
               <Calendar className="h-3.5 w-3.5 shrink-0 text-[var(--brufin-accent-ink)]" />
-              <span className="min-w-0 flex-1 break-words">{formatMonthYearShort(selectedMonth)}</span>
+              <span className="min-w-0 text-center">{formatMonthYearShort(selectedMonth)}</span>
               <ChevronDown className={`h-3 w-3 shrink-0 text-[var(--brufin-accent-ink)] transition-transform duration-200 ${isMonthMenuOpen ? 'rotate-180' : ''}`} />
             </button>
 
@@ -186,7 +186,7 @@ const NavbarComponent: React.FC<Props> = ({
                     : (currentIndex + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
                 options[nextIndex].focus();
               }}
-              className={`absolute left-0 sm:left-auto sm:right-0 top-full z-50 w-56 max-w-[calc(100vw-1.5rem)] overflow-hidden pt-2 transition-[max-height,opacity,transform] duration-200 ease-out motion-reduce:transition-none ${
+              className={`absolute left-1/2 -translate-x-1/2 top-full z-50 w-56 max-w-[calc(100vw-1.5rem)] overflow-hidden pt-2 transition-[max-height,opacity,transform] duration-200 ease-out motion-reduce:transition-none ${
                 isMonthMenuOpen
                   ? 'max-h-[min(70vh,24rem)] translate-y-0 opacity-100'
                   : 'pointer-events-none max-h-0 -translate-y-1 opacity-0'
@@ -252,8 +252,8 @@ const NavbarComponent: React.FC<Props> = ({
         <div className="bf-actions flex items-center justify-self-end shrink-0">
           <button type="button" aria-expanded={tool==='search'} aria-label="Search all transactions" title="Search and date range"
             onClick={()=>open(tool==='search'?'':'search')}><Search size={18}/><span className="hidden xl:inline">Search</span></button>
-          <button type="button" aria-expanded={tool==='plan'} aria-label="Plan" title="Calendar, goals and net worth"
-            onClick={()=>open(tool==='plan'?'':'plan')}><CalendarRange size={18}/><span className="hidden xl:inline">Plan</span></button>
+          <button type="button" aria-expanded={tool==='plan'} aria-label="Plan" title="Savings goals and net worth"
+            onClick={()=>open(tool==='plan'?'':'plan')}><Target size={18}/><span className="hidden xl:inline">Plan</span></button>
           <button type="button" aria-label={hide?'Show amounts':'Hide amounts'} title={hide?'Show amounts':'Hide amounts'}
             aria-pressed={hide} onClick={toggle}>{hide?<EyeOff size={18}/>:<Eye size={18}/>}</button>
           {/* Page Help / Guide Button */}

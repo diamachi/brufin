@@ -1,8 +1,10 @@
 /**
  * Mobile navigation: renders primary destinations, a center quick-add FAB, and a "More" sheet for secondary views.
  */
+import { createPortal } from 'react-dom';
+import { useModalDialog } from '../hooks/useModalDialog';
 import React, { useState } from 'react';
-import { LayoutDashboard, ReceiptText, Plus, CreditCard, MoreHorizontal, ArrowUpRight, Wallet, TrendingUp, Banknote, X } from 'lucide-react';
+import { LayoutDashboard, ReceiptText, Plus, CreditCard, MoreHorizontal, ArrowUpRight, Wallet, TrendingUp, Banknote, ChevronRight, X } from 'lucide-react';
 import { ViewTab } from '../types';
 
 interface Props {
@@ -21,6 +23,7 @@ const moreItems: { id: ViewTab | 'loans'; label: string; icon: React.ComponentTy
 
 const BottomNavComponent: React.FC<Props> = ({ activeTab, onTabChange, onOpenQuickAdd, onOpenLoans }) => {
   const [moreOpen, setMoreOpen] = useState(false);
+  const sheet = useModalDialog<HTMLDivElement>(moreOpen, () => setMoreOpen(false));
   const isExpensesActive = activeTab === 'expenses';
   const isMoreActive = moreItems.some((item) => item.id === activeTab);
 
@@ -44,10 +47,11 @@ const BottomNavComponent: React.FC<Props> = ({ activeTab, onTabChange, onOpenQui
   return (
     <div className="fixed bottom-0 left-0 right-0 z-30 pointer-events-auto lg:hidden">
       {/* More destinations sheet */}
-      {moreOpen && (
-        <div className="fixed inset-0 z-40 bg-black/50 animate-fadeIn" onClick={() => setMoreOpen(false)}>
+      {moreOpen && createPortal(
+        <div className="fixed inset-0 z-50 bg-black/50 animate-fadeIn" onClick={() => setMoreOpen(false)}>
           <div
-            className="animate-sheetUp absolute inset-x-0 bottom-0 mx-auto max-w-md rounded-t-3xl border border-[var(--brufin-line)] bg-[var(--brufin-surface)] p-4 shadow-2xl"
+            ref={sheet} role="dialog" aria-modal="true" aria-label="More pages" tabIndex={-1}
+            className="max-h-[90dvh] overflow-auto animate-sheetUp absolute inset-x-0 bottom-0 mx-auto max-w-md rounded-t-3xl border border-[var(--brufin-line)] bg-[var(--brufin-surface)] p-4 shadow-2xl"
             style={{ paddingBottom: 'calc(var(--app-safe-bottom, 0px) + 1.5rem)' }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -61,24 +65,21 @@ const BottomNavComponent: React.FC<Props> = ({ activeTab, onTabChange, onOpenQui
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="bf-pages">
               {moreItems.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
                   onClick={() => handleSelect(id)}
-                  className={`flex min-h-11 items-center gap-2.5 rounded-2xl border p-3 text-left text-xs font-semibold transition-colors cursor-pointer ${
-                    activeTab === id
-                      ? 'brufin-selected'
-                      : 'border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] text-slate-700 hover:border-[var(--brufin-accent-border)]/50 dark:text-slate-200'
-                  }`}
+                  aria-current={activeTab === id ? 'page' : undefined}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{label}</span>
+                  <span className="bf-page-icon"><Icon className="h-5 w-5" /></span>
+                  <strong className="flex-1">{label}</strong>
+                  <ChevronRight size={16} aria-hidden="true"/>
                 </button>
               ))}
             </div>
           </div>
-        </div>
+        </div>, document.body
       )}
 
       <div

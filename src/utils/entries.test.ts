@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { calculateAmount, favourites, signature, totals } from './entries';
+import { contributions, calculateAmount, favourites, signature, totals } from './entries';
 import { inPeriod, periodDays } from '../components/Range';
 import { statementBalance } from './financeMath';
 import type { Transaction } from '../types';
@@ -50,4 +50,12 @@ it('includes both ends across month boundaries and leap days', () => {
 it('applies cumulative payments without overstating available credit', () => {
   expect(statementBalance(800, 300, 1000)).toEqual({ outstanding: 500, remaining: 500, utilization: 50 });
   expect(statementBalance(10, 30, 1000).remaining).toBe(1000);
+});
+
+it('derives savings progress only from expenses linked to each goal', () => {
+  const linked = {...row, goalId:'fund', amount:450.17};
+  expect(contributions([row, linked, {...linked,id:'b',goalId:'travel'}]).get('fund')).toBe(45017);
+  expect(contributions([{...linked,amount:99}]).get('fund')).toBe(9900);
+  expect(contributions([{...linked,type:'Income'}]).size).toBe(0);
+  expect(contributions([row]).size).toBe(0);
 });

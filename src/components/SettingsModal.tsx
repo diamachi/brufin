@@ -2,6 +2,7 @@
  * Edits categories, payment methods, recurring payments, appearance, and storage preferences; delegates persistence to supplied callbacks.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import { decide } from './decision';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -56,6 +57,8 @@ interface Props extends CardActions {
   onToggleShowTourOnNextLaunch?: (enabled: boolean) => void;
   monthlyTarget: number;
   onUpdateTarget: (target: number) => Promise<boolean>;
+  editingBill: boolean;
+  openBill: (bill?: RecurringPayment) => void;
   recurringPayments: RecurringPayment[];
   onUpdateRecurring: (payments: RecurringPayment[]) => Promise<boolean>;
   paymentMethods: PaymentMethodItem[];
@@ -91,15 +94,16 @@ const METHOD_ICON_OPTIONS = [
   { label: 'Other', icon: 'HelpCircle', type: 'other' as const },
 ];
 
-type SettingsSection = 'general' | 'budget' | 'payment' | 'cards' | 'data';
+type SettingsSection = 'general' | 'budget' | 'payment' | 'cards' | 'bills' | 'data';
 
-const SECTION_TABS: { id: SettingsSection; label: string }[] = [
-  { id: 'general', label: 'General' },
-  { id: 'cards', label: 'Credit cards' },
-  { id: 'budget', label: 'Budget & categories' },
-  { id: 'payment', label: 'Payment & bills' },
-  ...(browserDemoOnly ? [] : [{ id: 'data' as const, label: 'Data' }]),
-];
+const pages = [
+  { id: 'general', label: 'General', icon: Palette, detail: 'Appearance, privacy, dashboard and tour' },
+  { id: 'budget', label: 'Budget & categories', icon: Tag, detail: 'Monthly target, expenses and income' },
+  { id: 'payment', label: 'Payment methods', icon: Landmark, detail: 'UPI, bank accounts, cash and wallets' },
+  { id: 'cards', label: 'Credit cards', icon: CreditCard, detail: 'Limits, statements, due dates and archive' },
+  { id: 'bills', label: 'Recurring bills', icon: Repeat, detail: 'Subscriptions, instalments and schedules' },
+  { id: 'data', label: 'Data & backups', icon: Database, detail: 'Export, import, recovery and reset' },
+] as const;
 
 export const SettingsModal: React.FC<Props> = ({
   plans, creditCards, onUpdateCreditCards,
@@ -113,7 +117,7 @@ export const SettingsModal: React.FC<Props> = ({
   onToggleShowTourOnNextLaunch,
   monthlyTarget,
   onUpdateTarget,
-  recurringPayments,
+  recurringPayments, editingBill, openBill,
   onUpdateRecurring,
   paymentMethods,
   onUpdatePaymentMethods,
@@ -138,10 +142,16 @@ export const SettingsModal: React.FC<Props> = ({
   theme,
   onThemeChange,
 }) => {
-  const [activeSection, setActiveSection] = useState<SettingsSection>(initialAnchor === 'setup-payment' ? 'payment' : 'general');
+  const [activeSection, setActiveSection] = useState<SettingsSection | null>(
+    initialAnchor === 'setup-payment' ? 'payment' : initialAnchor ? 'general' : null);
   const [query, search] = useState('');
-  const keywords = { general: 'theme tour privacy scale dashboard haptics', budget: 'spending income', cards: 'archive nickname due', payment: 'recurring cash upi', data: 'import backup restore delete recovery' };
-  const results = SECTION_TABS.filter(tab => (tab.label + ' ' + keywords[tab.id]).toLowerCase().includes(query.trim().toLowerCase()));
+  const results = pages.filter(page => !(browserDemoOnly && page.id === 'data') &&
+    (page.label + ' ' + page.detail + (page.id === 'general' ? ' theme scale vibrate haptics' : '')).toLowerCase().includes(query.trim().toLowerCase()));
+  const goBack = () => {
+    if (!activeSection || initialAnchor === 'setup-payment') return onClose();
+    setActiveSection(null);
+    requestAnimationFrame(() => document.getElementById('settings-tab-' + activeSection)?.focus());
+  };
   const [targetInput, setTargetInput] = useState(monthlyTarget.toString());
   useEffect(() => {
     if (isOpen) setTargetInput(monthlyTarget.toString());
@@ -152,21 +162,7 @@ export const SettingsModal: React.FC<Props> = ({
   const pendingScrollRef = useRef<string | null>(null);
   const [undoScale, setUndoScale] = useState<number | null>(null);
   const [editor, setEditor] = useState<CardActions['creditCards'][number] | 'new' | null>(null);
-  const dialogRef = useModalDialog<HTMLDivElement>(isOpen && !editor, onClose);
-
-  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const currentIndex = SECTION_TABS.findIndex((tab) => tab.id === activeSection);
-    const nextIndex = event.key === 'Home'
-      ? 0
-      : event.key === 'End'
-        ? SECTION_TABS.length - 1
-        : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + SECTION_TABS.length) % SECTION_TABS.length;
-    const nextTab = SECTION_TABS[nextIndex];
-    goToSection(nextTab.id);
-    requestAnimationFrame(() => document.getElementById(`settings-tab-${nextTab.id}`)?.focus());
-  };
+  const dialogRef = useModalDialog<HTMLDivElement>(isOpen && !editor && !editingBill, goBack);
 
   // Drop transient UI state when the modal closes so Undo never points at a stale size later.
   useEffect(() => {
@@ -183,7 +179,7 @@ export const SettingsModal: React.FC<Props> = ({
     }
   };
 
-  // Switch tabs from the shortcut cards and scroll the requested section into view after it renders.
+  // Switch pages from the shortcut cards and scroll the requested section into view after it renders.
   const goToSection = (section: SettingsSection, anchorId?: string) => {
     if (section === activeSection) {
       scrollToAnchor(anchorId);
@@ -198,7 +194,10 @@ export const SettingsModal: React.FC<Props> = ({
     const target = pendingScrollRef.current;
     if (target === null) return;
     pendingScrollRef.current = null;
-    const frame = requestAnimationFrame(() => scrollToAnchor(target || undefined));
+    const frame = requestAnimationFrame(() => {
+      contentRef.current?.focus({preventScroll:true});
+      scrollToAnchor(target || undefined);
+    });
     return () => cancelAnimationFrame(frame);
   }, [activeSection, isOpen]);
 
@@ -221,12 +220,6 @@ export const SettingsModal: React.FC<Props> = ({
     setUndoScale(null);
     onUpdateAppScale?.(1.0);
   };
-
-  // New recurring payment form state
-  const [showAddRecurring, setShowAddRecurring] = useState(false);
-  const [recName, setRecName] = useState('');
-  const [recAmount, setRecAmount] = useState('');
-  const [recValidity, setRecValidity] = useState('');
 
   // Payment method form state
   const [showAddPaymentMethod, setShowAddPaymentMethod] = useState(false);
@@ -274,31 +267,9 @@ export const SettingsModal: React.FC<Props> = ({
     }
   };
 
-  const handleAddRecurring = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const num = parseFloat(recAmount);
-    if (!recName.trim() || isNaN(num) || num <= 0) return;
-
-    const newRec: RecurringPayment = {
-      id: `rec_${Date.now()}`,
-      name: recName.trim(),
-      category: 'Subscriptions',
-      amount: num,
-      validTill: recValidity.trim() || 'Active',
-      frequency: 'Monthly',
-      paymentMode: 'UPI',
-    };
-
-    if (!(await onUpdateRecurring([...recurringPayments, newRec]))) return;
-    setRecName('');
-    setRecAmount('');
-    setRecValidity('');
-    setShowAddRecurring(false);
-  };
-
-  const handleDeleteRecurring = (id: string) => {
-    if (!confirm('Remove this recurring bill? Existing transactions will stay in your records.')) return;
-    onUpdateRecurring(recurringPayments.filter((r) => r.id !== id));
+  const handleDeleteRecurring = async (bill: RecurringPayment) => {
+    if (await decide('Remove ' + bill.name + '? Posted expenses will stay in your history.', 'Remove bill'))
+      await onUpdateRecurring(recurringPayments.filter(r => r.id !== bill.id));
   };
 
   const handleAddPaymentMethod = async (e: React.FormEvent) => {
@@ -351,7 +322,7 @@ export const SettingsModal: React.FC<Props> = ({
     e.target.value = '';
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || editingBill) return null;
   if (editor) return <CardEditor plans={plans} creditCards={creditCards}
     onUpdateCreditCards={onUpdateCreditCards} editingCard={editor === 'new' ? undefined : editor}
     onClose={() => setEditor(null)} />;
@@ -368,10 +339,12 @@ export const SettingsModal: React.FC<Props> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface)]">
+        <div className="shrink-0 px-4 py-2 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface)]">
           <div className="flex items-center space-x-2">
-            <Database className="w-5 h-5 text-[var(--brufin-accent-ink)]" />
-            <h2 id="settings-dialog-title" className="text-base font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] tracking-tight">Settings & Preferences</h2>
+            {activeSection && initialAnchor !== 'setup-payment' && <button type="button" aria-label="Back to settings" className="grid w-11 place-items-center" onClick={goBack}>
+              <ChevronRight className="rotate-180" size={20}/>
+            </button>}
+            <h2 id="settings-dialog-title" className="text-lg font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] tracking-tight">{pages.find(page => page.id === activeSection)?.label ?? 'Settings'}</h2>
           </div>
           <button
             type="button"
@@ -383,55 +356,22 @@ export const SettingsModal: React.FC<Props> = ({
           </button>
         </div>
 
-        <div hidden={initialAnchor === 'setup-payment'} className="px-4 pt-2">
-          <input type="search" className="bf-input w-full" aria-label="Search settings" placeholder="Search settings" value={query} onChange={e => search(e.target.value)}/>
-          {query && <div className="bf-options">{results.length ? results.map(tab => <button key={tab.id}
-            onClick={() => { search(''); goToSection(tab.id); }}>{tab.label}</button>) : <p role="status">No matches</p>}</div>}
-        </div>
-        {/* Section Tabs */}
-        <div hidden={initialAnchor === 'setup-payment'} className="px-5 pt-3 pb-3 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)]">
-          <div
-            role="tablist"
-            aria-label="Settings sections"
-            onKeyDown={handleTabKeyDown}
-            className="flex overflow-x-auto gap-1 rounded-2xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] p-1.5 "
-          >
-            {SECTION_TABS.map((tab) => (
-              <button
-                key={tab.id}
-                id={`settings-tab-${tab.id}`}
-                type="button"
-                role="tab"
-                aria-selected={activeSection === tab.id}
-                aria-controls={`settings-panel-${tab.id}`}
-                tabIndex={activeSection === tab.id ? 0 : -1}
-                onClick={() => goToSection(tab.id)}
-                className={`${tab.id === 'data' ? 'col-span-2' : ''} inline-flex min-h-10 items-center justify-center rounded-xl border px-1 py-1 text-xs font-semibold transition-colors cursor-pointer sm:min-h-10 sm:py-1.5 ${
-                  activeSection === tab.id
-                    ? 'brufin-selected font-bold'
-                    : 'border-transparent text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-[var(--brufin-hover-dark)]'
-                }`}
-              >
-                {tab.label}
-                {tab.id === 'cards' && (
-                  <span className="ml-1 inline-flex shrink-0 items-center rounded-full bg-[var(--brufin-accent-bg)] px-1.5 py-0.5 text-xs text-white">
-                    {creditCards.length || <Plus size={13} aria-label="Add your first card" />}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Content */}
-        <div
-          ref={contentRef}
-          id={`settings-panel-${activeSection}`}
-          role="tabpanel"
-          aria-labelledby={`settings-tab-${activeSection}`}
-          tabIndex={-1}
-          className="flex-1 overflow-y-auto p-5 space-y-6 outline-none"
-        >
+        <div ref={contentRef} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4 outline-none">
+          {!activeSection && <>
+            <input type="search" className="bf-input w-full" aria-label="Search settings" placeholder="Search settings" value={query} onChange={e => search(e.target.value)}/>
+            <nav aria-label="Settings pages" className="bf-pages">
+              {results.map(({id, label, detail, icon: Icon}) => (
+                <button key={id} id={'settings-tab-' + id} onClick={() => goToSection(id)}>
+                  <span className="bf-page-icon"><Icon size={19}/></span>
+                  <span className="min-w-0 flex-1"><strong>{label}</strong><small>{detail}</small></span>
+                  {id === 'cards' && <b>{creditCards.length}</b>}
+                  {id === 'bills' && <b>{recurringPayments.length}</b>}
+                  <ChevronRight size={16} aria-hidden="true"/>
+                </button>
+              ))}
+              {!results.length && <p role="status" className="p-4 text-sm">No matching settings</p>}
+            </nav>
+          </>}
           {activeSection === 'general' && (
             <>
               <section className="bf-panel">
@@ -536,7 +476,7 @@ export const SettingsModal: React.FC<Props> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => goToSection('payment', 'settings-recurring')}
+                    onClick={() => goToSection('bills')}
                     className="group flex w-full items-center gap-2.5 rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-canvas)]/60 p-2.5 text-left transition-colors hover:border-[var(--brufin-accent-border)] hover:bg-[var(--brufin-canvas)] dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface-alt)]/60 dark:hover:bg-[var(--brufin-surface-alt)] cursor-pointer sm:gap-3"
                   >
                     <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--brufin-accent-bg)]/15 text-[var(--brufin-accent-ink)] sm:flex">
@@ -901,7 +841,7 @@ export const SettingsModal: React.FC<Props> = ({
                   Archive to keep cycle reports and hide the card from new expenses. Removing keeps expense labels but ends card reporting.
                 </p>
               </div>
-              <button type="button" className="bf-btn flex min-h-11 w-full items-center justify-center gap-2"
+              <button type="button" className="bf-btn bf-main flex min-h-11 w-full items-center justify-center gap-2"
                 onClick={() => setEditor('new')}>
                 <Plus size={16} /> Add credit card
               </button>
@@ -1064,94 +1004,23 @@ export const SettingsModal: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* Manage Recurring Payments */}
-              <div id="settings-recurring" className="scroll-mt-4 p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">
-                      Recurring Payments
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Track subscriptions and fixed monthly bills so they appear in Expenses each month.</p>
-                  </div>
-                  <button
-                    onClick={() => setShowAddRecurring(!showAddRecurring)}
-                    className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                      showAddRecurring
-                        ? 'border border-[var(--brufin-line)] bg-white text-slate-600 hover:bg-slate-50 dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface-alt)] dark:text-slate-300 dark:hover:bg-[var(--brufin-hover-dark)]'
-                        : 'bg-[var(--brufin-accent-bg)] text-white shadow-sm hover:bg-[var(--brufin-accent-bg-hover)]'
-                    }`}
-                  >
-                    {showAddRecurring ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                    <span>{showAddRecurring ? 'Cancel' : 'Add bill'}</span>
-                  </button>
-                </div>
-
-                {showAddRecurring && (
-                  <form onSubmit={handleAddRecurring} className="p-3 rounded-xl bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-2 animate-fadeIn">
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        aria-label="Recurring payment name"
-                        placeholder="Bill name"
-                        value={recName}
-                        onChange={(e) => setRecName(e.target.value)}
-                        className="w-full bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
-                      />
-                      <input
-                        type="number"
-                        aria-label="Recurring amount in rupees"
-                        placeholder="Amount (₹)"
-                        value={recAmount}
-                        onChange={(e) => setRecAmount(e.target.value)}
-                        className="w-full bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <input
-                      type="text"
-                      aria-label="Payment validity"
-                      placeholder="Validity, e.g. ongoing"
-                      value={recValidity}
-                      onChange={(e) => setRecValidity(e.target.value)}
-                      className="w-full bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
-                    />
-                    <button
-                      type="submit"
-                      className="min-h-11 w-full py-2 rounded-lg bg-[var(--brufin-accent-bg)] hover:bg-[var(--brufin-accent-bg-hover)] text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
-                    >
-                      Add Recurring Payment
-                    </button>
-                  </form>
-                )}
-
-                <div className="divide-y divide-slate-200/80 dark:divide-[var(--brufin-line)]">
-                  {recurringPayments.length === 0 && (
-                    <p className="rounded-xl border border-dashed border-[var(--brufin-line)] p-3 text-center text-xs text-slate-500 dark:border-[var(--brufin-line)] dark:text-slate-400">
-                      No recurring bills yet. Use <strong>Add bill</strong> above to track a subscription or fixed payment.
-                    </p>
-                  )}
-                  {recurringPayments.map((r) => (
-                    <div key={r.id} className="py-2 flex items-center justify-between text-xs">
-                      <div>
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">{r.name}</span>
-                        <span className="text-xs text-slate-500 block">{r.validTill}</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <span className="font-bold text-slate-900 dark:text-white">{formatINR(r.amount)}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteRecurring(r.id)}
-                          aria-label={`Remove ${r.name} recurring bill`}
-                          className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-950/30 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
             </>
           )}
+          {activeSection === 'bills' && <section className="space-y-4">
+            <p className="text-sm">Set up a schedule here. Record each payment in Expenses when you pay it.</p>
+            <button className="bf-btn bf-main w-full" onClick={() => openBill()}>Add recurring bill</button>
+            {recurringPayments.map(r => <article className="bf-panel" key={r.id}>
+              <div className="flex flex-wrap justify-between gap-2 font-bold">
+                <span>{r.name}</span><span>{formatINR(r.amount)}</span>
+              </div>
+              <p className="my-1">{r.category} · {r.paymentMode.replace('Credit Card - ', '')}</p>
+              <p>{r.dueDay ? 'Due day ' + r.dueDay : 'Due day unset'} · {r.validTill || 'Ongoing'}</p>
+              <div className="mt-3 flex justify-between border-t border-[var(--brufin-line)] pt-2">
+                <button className="bf-btn" aria-label={'Edit ' + r.name} onClick={() => openBill(r)}>Edit bill</button>
+                <button className="text-rose-700 dark:text-rose-300" aria-label={'Remove ' + r.name} onClick={() => handleDeleteRecurring(r)}>Remove</button>
+              </div>
+            </article>)}
+          </section>}
 
           {!browserDemoOnly && activeSection === 'data' && (
             <>

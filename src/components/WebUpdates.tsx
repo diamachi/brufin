@@ -46,6 +46,7 @@ export function UpdateSettings({ update }: { update: WebUpdate }) {
 
 const highlights: Record<string, string[]> = {
   '0.9.8': [
+    'Edit recurring bills from Expenses or Settings. In Plan, add an expense to a savings goal to update its progress.',
     'Pick a saved card or add one while logging an expense. Save several purchases in a row with Save & add another.',
     'See your daily allowance and upcoming bills. Search Settings to customize the dashboard and hide amounts.',
     'Archive old cards and review payment due dates. With recovery enabled, find a copy before your last transaction deletion in Settings → Data.',
@@ -63,7 +64,7 @@ const highlights: Record<string, string[]> = {
     'Updated light and dark colors and simplified the transaction form.',
   ],
   '0.9.4': [
-    'Open Plan in the header for your payment calendar, savings goals and monthly net worth snapshots.',
+    'Open Plan in the header for savings goals and monthly net worth snapshots.',
     'Search across dates, copy entries and undo changes. Tap a spending category to see its transactions.',
     'Track card payments and simulate lump sums or extra monthly loan payments without changing your actual balance.',
   ],

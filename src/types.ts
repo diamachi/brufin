@@ -13,6 +13,7 @@ export interface Transaction {
   date: string; // YYYY-MM-DD
   timestamp?: string; // YYYY-MM-DD HH:MM:SS
   remarks?: string;
+  goalId?: string; // Optional contribution to a savings goal, counted once as an expense.
   recurringId?: string; // Links to recurring payment if auto-posted
 }
 

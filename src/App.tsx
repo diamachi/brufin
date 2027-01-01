@@ -179,13 +179,14 @@ export const App: React.FC = () => {
     window.scrollTo(0,0);
   };
   const [investSubTab, setInvestSubTab] = useState<InvestSubTab>('investments');
+  const [preferredGoal, setPreferredGoal] = useState('');
   const [preferredCard, prefer] = useState('');
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsAnchor, setSettingsAnchor] = useState<string | undefined>(undefined);
   const [archivePreview, setArchivePreview] = useState<Transaction[] | null>(null);
-  const [billMonth, setBillMonth] = useState(getCurrentMonthKey());
+  const [editingBill, editBill] = useState<RecurringPayment | null>(null);
   const [isAddRecurringOpen, setIsAddRecurringOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isPhoneFrame, setIsPhoneFrame] = useState(false);
@@ -350,13 +351,10 @@ export const App: React.FC = () => {
     setIsQuickAddOpen(true);
   }, []);
 
-  const openCalendarBill = useCallback((month: string) => {
-    setBillMonth(month);
+  const handleOpenAddRecurring = useCallback((bill?: RecurringPayment) => {
+    editBill(bill ?? null);
     setIsAddRecurringOpen(true);
   }, []);
-  const handleOpenAddRecurring = useCallback(() => openCalendarBill(
-    selectedMonth === 'All' ? getCurrentMonthKey() : selectedMonth
-  ), [openCalendarBill, selectedMonth]);
   const handleOpenSettings = useCallback(() => setIsSettingsOpen(true), []);
   const handleOpenHelp = useCallback(() => setIsHelpOpen(true), []);
   const handleOpenPhonePreview = useCallback(() => setIsPhoneFrame(true), []);
@@ -799,7 +797,7 @@ export const App: React.FC = () => {
         >
           <Privacy.Provider value={hidden}>
           <Range.Provider value={period}>
-          <WorkspaceTools setPeriod={setPeriod} month={selectedMonth} rows={transactions} edit={handleEditTransaction} add={openCalendarBill}
+          <WorkspaceTools setPeriod={setPeriod} month={selectedMonth} rows={transactions} edit={handleEditTransaction} contribute={id => { setPreferredGoal(id); handleOpenQuickAdd(); }}
             tool={tool} open={switchTool}/>
           <div hidden={!!tool}>
           <React.Suspense fallback={<div className="py-10 text-center text-sm text-slate-500">Loading view…</div>}>
@@ -896,10 +894,11 @@ export const App: React.FC = () => {
       </div>
 
       {/* Modals */}
-      <QuickAddModal preferredCard={preferredCard} rows={transactions} plans={plans} onUpdateCreditCards={handleUpdateCreditCards}
+      <QuickAddModal preferredGoal={preferredGoal} preferredCard={preferredCard} rows={transactions} plans={plans} onUpdateCreditCards={handleUpdateCreditCards}
         isOpen={isQuickAddOpen}
         onClose={() => {
           prefer('');
+          setPreferredGoal('');
           setIsQuickAddOpen(false);
           setEditingTransaction(null);
         }}
@@ -915,10 +914,14 @@ export const App: React.FC = () => {
       />
 
       <AddRecurringModal
-        defaultMonth={billMonth}
+        defaultMonth={selectedMonth === 'All' ? getCurrentMonthKey() : selectedMonth}
+        initialData={editingBill}
         isOpen={isAddRecurringOpen}
         onClose={() => setIsAddRecurringOpen(false)}
-        onSave={handleSaveNewRecurring}
+        onSave={async bill => {
+          if (editingBill && !getLocalDatabaseData().recurringPayments.includes(editingBill)) return false;
+          return handleSaveNewRecurring(bill);
+        }}
         creditCards={creditCards}
         paymentMethods={paymentMethods}
         expenseCategories={expenseCategories}
@@ -935,6 +938,8 @@ export const App: React.FC = () => {
         onUpdateTarget={handleUpdateTarget}
         recurringPayments={recurringPayments}
         onUpdateRecurring={handleUpdateRecurring}
+        editingBill={isAddRecurringOpen}
+        openBill={handleOpenAddRecurring}
         paymentMethods={paymentMethods}
         onUpdatePaymentMethods={handleUpdatePaymentMethods}
         expenseCategories={expenseCategories}

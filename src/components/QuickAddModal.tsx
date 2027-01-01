@@ -16,6 +16,7 @@ import { useModalDialog } from '../hooks/useModalDialog';
 import { CardEditor, type CardActions } from './CardEditor';
 
 interface Props extends CardActions {
+  preferredGoal?: string;
   preferredCard?: string;
   rows: Transaction[];
   isOpen: boolean;
@@ -31,7 +32,7 @@ interface Props extends CardActions {
 }
 
 export const QuickAddModal: React.FC<Props> = ({
-  rows, preferredCard,
+  rows, preferredCard, preferredGoal,
   isOpen,
   onClose,
   onSave,
@@ -44,6 +45,8 @@ export const QuickAddModal: React.FC<Props> = ({
   onCreateCategory,
   onCreatePaymentMethod,
 }) => {
+  const [goalId, setGoal] = useState('');
+  const goals = plans.filter(p => p.kind === 'goal');
   const [type, setType] = useState<TransactionType>('Expense');
   const recentDescriptions = suggestions?.[type] ?? [];
   const [category, setCategory] = useState<string>('Dining out / Food Delivery');
@@ -123,6 +126,7 @@ export const QuickAddModal: React.FC<Props> = ({
     : categories;
 
   useEffect(() => {
+    setGoal(initialData?.goalId || preferredGoal || '');
     setAddingCard(false);
     setCopying(false);
     showCalculator(false);
@@ -143,6 +147,7 @@ export const QuickAddModal: React.FC<Props> = ({
   }, [initialData, isOpen]);
 
   const handleClear = () => {
+    setGoal(preferredGoal || '');
     setType('Expense');
     setCategory(getCategoryOptions('Expense', expenseCategories)[0]?.name || EXPENSE_CATEGORIES[0].name);
     setCustomCategory('');
@@ -239,6 +244,7 @@ export const QuickAddModal: React.FC<Props> = ({
       return;
     }
 
+    if (type === 'Expense' && goalId && !goals.some(g => g.id === goalId)) return setError('This goal is unavailable. Select another goal or None.');
     if (!category) return setError('Choose a category.');
     if (!editing && !paymentModes.some(m => m.name === paymentMode)) return setError('Select an available payment method.');
     const again = (e.nativeEvent as SubmitEvent).submitter?.id === 'another';
@@ -254,6 +260,7 @@ export const QuickAddModal: React.FC<Props> = ({
         amount: numAmount,
         paymentMode: finalPaymentMode,
         date: date || getTodayDateString(),
+        ...(type === 'Expense' && goalId ? {goalId} : {}),
         ...(type === 'Expense' && editing?.recurringId ? { recurringId: editing.recurringId } : {}),
         timestamp: editing?.timestamp || getCurrentTimestampString(),
         remarks: remarks.trim(),
@@ -270,7 +277,7 @@ export const QuickAddModal: React.FC<Props> = ({
         if (preferences.getItem('bf.vibrate') === 'true') navigator.vibrate?.(18);
       } catch { /* A device preference must never prevent a committed entry from closing. */ }
       if (again) {
-        setAmount(''); setCategory(''); setCustomCategory(''); setDescription(''); setRemarks(''); setError('');
+        setGoal(''); setAmount(''); setCategory(''); setCustomCategory(''); setDescription(''); setRemarks(''); setError('');
         showCalculator(false);
         requestAnimationFrame(() => amountRef.current?.focus());
         return;
@@ -292,7 +299,7 @@ export const QuickAddModal: React.FC<Props> = ({
     }} />;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 transition-all animate-fadeIn" onClick={close}>
+    <div className="bf-entry fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 transition-all animate-fadeIn" onClick={close}>
       <div
         ref={dialogRef}
         role="dialog"
@@ -303,18 +310,18 @@ export const QuickAddModal: React.FC<Props> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-2 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between bg-[var(--brufin-surface)] sticky top-0 z-10">
-          <div className="flex items-center space-x-2">
+        <div className="shrink-0 px-5 py-2 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between bg-[var(--brufin-surface)] sticky top-0 z-10">
+          <div className="flex min-w-0 items-center space-x-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[var(--brufin-accent-bg)]" />
-            <h2 id="quick-add-title" className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
-              {editing ? 'Edit transaction' : 'Add transaction'}
+            <h2 id="quick-add-title" className="truncate text-base font-bold text-slate-900 dark:text-white tracking-tight">
+              {editing ? 'Edit transaction' : type === 'Expense' && goalId ? 'Add to ' + (goals.find(g => g.id === goalId)?.name || 'goal') : 'Add transaction'}
             </h2>
           </div>
           <button
             type="button"
             onClick={close}
             aria-label="Close transaction form"
-            className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-[var(--brufin-hover-dark)] text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer"
+            className="flex shrink-0 h-11 w-11 items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-[var(--brufin-hover-dark)] text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -322,7 +329,7 @@ export const QuickAddModal: React.FC<Props> = ({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="min-h-0 flex flex-col">
-          <div className="overflow-y-auto px-5 pt-3 pb-6 space-y-3">
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pt-3 pb-6 space-y-3">
           {error && (
             <div role="alert" className="sticky top-0 z-10 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-medium">
               {error}
@@ -390,8 +397,9 @@ export const QuickAddModal: React.FC<Props> = ({
                   setAmount(e.target.value);
                   if (error) setError('');
                 }}
-                className="w-full bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] focus:border-[var(--brufin-accent-border)] rounded-2xl pl-9 pr-14 py-3 text-2xl font-black text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none"
+                className="w-full bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] focus:border-[var(--brufin-accent-border)] rounded-2xl pl-9 pr-24 py-3 text-2xl font-black text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none"
               />
+              {!editing && amount && <button type="button" aria-label="Clear form" className="absolute inset-y-0 right-12 w-10 grid place-items-center" onClick={handleClear}><RotateCcw size={16}/></button>}
               <button type="button" className="absolute inset-y-0 right-1 w-12 grid place-items-center" aria-label="Calculator" aria-expanded={calculator} onClick={()=>showCalculator(!calculator)}><Calculator size={19}/></button>
             </div>
             {(calculator || /[+*/-]/.test(amount)) && <div className="flex gap-1 items-center mt-2 flex-wrap">
@@ -640,6 +648,16 @@ export const QuickAddModal: React.FC<Props> = ({
             )}
           </details>
 
+          {type === 'Expense' && (goals.length > 0 || goalId) && <div>
+            <label className="text-sm font-semibold">Savings goal (optional)
+              <select className="bf-input w-full" value={goalId} onChange={e => setGoal(e.target.value)}>
+                <option value="">None</option>
+                {goalId && !goals.some(g => g.id === goalId) && <option disabled value={goalId}>Unavailable goal</option>}
+                {goals.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
+            </label>
+            {goalId && <p className="mt-1 text-sm">This counts as spending and adds to your goal.</p>}
+          </div>}
           {/* Description */}
           <div>
             <label htmlFor="quick-add-description" className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
@@ -708,14 +726,13 @@ export const QuickAddModal: React.FC<Props> = ({
           </details>
           </div>
           {/* Action Buttons */}
-          <div style={{paddingBottom: "calc(1.25rem + var(--app-safe-bottom, 0px))"}} className="px-3 pt-2 flex flex-wrap shrink-0 items-center justify-between gap-1 border-t border-[var(--brufin-line)] dark:border-[var(--brufin-line)]">
+          <div className="bf-entry-actions px-3 pt-2 flex flex-wrap shrink-0 items-center justify-between gap-1 border-t border-[var(--brufin-line)] dark:border-[var(--brufin-line)]">
             <button
               type="button"
-              disabled={saving} onClick={editing ? onClose : handleClear}
+              disabled={saving} onClick={close}
               className="min-h-11 px-4 py-2.5 rounded-xl border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] hover:bg-slate-100 dark:hover:bg-[var(--brufin-hover-dark)] text-slate-600 dark:text-slate-400 text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>{editing ? 'Cancel' : 'Clear Form'}</span>
+              Cancel
             </button>
 
             <button

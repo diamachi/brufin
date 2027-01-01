@@ -36,7 +36,7 @@ export function validateData(data: Record<string, unknown>, complete = false): L
       }
       switch (key) {
         case 'transactions':
-          if (!isDate(row.date) || !['Expense', 'Income'].includes(row.type) || !positive(row.amount) ||
+          if ((row.goalId != null && (!text(row.goalId) || row.type !== 'Expense')) || !isDate(row.date) || !['Expense', 'Income'].includes(row.type) || !positive(row.amount) ||
               typeof row.description !== 'string' || !text(row.category) || !text(row.paymentMode)) throw invalid();
           break;
         case 'creditCards':

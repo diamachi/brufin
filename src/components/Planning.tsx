@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Landmark, Target, Trash2 } from 'lucide-react';
+import { contributions } from '../utils/entries';
+import { decide } from './decision';
+import { Landmark, Target, Trash2 } from 'lucide-react';
 import type { Plan } from '../types';
 import { formatINR as money, getTodayDateString, formatMonthYear, formatDateLabel } from '../utils/dateUtils';
-import { getRecurringPaymentStatuses, getUnifiedMonthlyBalance } from '../utils/storage';
+import { getUnifiedMonthlyBalance } from '../utils/storage';
 import {
   getLocalDatabaseData,
   saveLocalDatabaseSections,
@@ -23,13 +25,23 @@ function usePlans(plans: Plan[]) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   async function change(item: Plan, remove = false) {
-    if (busy || (remove && !confirm('Remove this saved record?'))) return false;
+    if (busy || (remove && !await decide(item.kind === 'goal'
+      ? 'Remove ' + item.name + '? Linked expenses will stay in your ledger without a goal.'
+      : 'Remove this saved record?', 'Remove'))) return false;
     setBusy(true);
     try {
       if (getLocalDatabaseData().plans !== plans) throw Error();
       const next = plans.filter((row) => row.id !== item.id);
       if (!remove) next.push(item);
-      await saveLocalDatabaseSections({ plans: next });
+      if (remove && item.kind === 'goal') {
+        const transactions = getLocalDatabaseData().transactions.map(row => {
+          if (row.goalId !== item.id) return row;
+          const copy = {...row};
+          delete copy.goalId;
+          return copy;
+        });
+        await saveLocalDatabaseSections({ plans: next, transactions });
+      } else await saveLocalDatabaseSections({ plans: next });
       setMessage(remove ? 'Removed' : 'Saved on this device');
       return true;
     } catch {
@@ -67,7 +79,9 @@ export function PayBill({
   </div>;
 }
 
-function Goals({ plans }: { plans: Plan[] }) {
+function Goals({ data, contribute }: { data: LocalDatabaseData; contribute: (goalId:string) => void }) {
+  const { plans, transactions } = data;
+  const linked = useMemo(() => contributions(transactions), [transactions]);
   const [editing, set] = useState<Goal>();
   const { change, busy, message } = usePlans(plans);
   const goals = plans.filter((p): p is Goal => p.kind === 'goal');
@@ -76,8 +90,11 @@ function Goals({ plans }: { plans: Plan[] }) {
       <h3>
         <Target /> Savings goals
       </h3>
-      {!goals.length && <p>Set a target and update the amount saved as you go.</p>}
-      {goals.map((g) => (
+      {!goals.length && <p>Set a target, then record expenses against it to track progress.</p>}
+      {goals.map((g) => {
+        const expenses = (linked.get(g.id) ?? 0) / 100;
+        const total = Math.round((g.saved + expenses) * 100) / 100;
+        return (
         <div key={g.id} className="py-2">
           <div className="flex items-center gap-2">
             <strong className="mr-auto break-all">{g.name}</strong>
@@ -94,11 +111,15 @@ function Goals({ plans }: { plans: Plan[] }) {
               <Trash2 size={16} />
             </button>
           </div>
-          <progress className="w-full" value={g.saved} max={g.target} />
-          {money(g.saved)} of {money(g.target)} ·{' '}
-          {g.saved >= g.target ? 'Reached' : money(g.target - g.saved) + ' left'}
+          <progress className="w-full" aria-label={g.name} value={Math.min(total,g.target)} max={g.target} />
+          <div className="flex flex-wrap justify-between gap-2">
+            <strong>{money(total)} of {money(g.target)}</strong>
+            <span>{total >= g.target ? 'Reached' : money(g.target - total) + ' left'}</span>
+          </div>
+          <p className="my-2 text-sm">{money(g.saved)} manually saved · {money(expenses)} from linked expenses</p>
+          <button className="bf-btn bf-main w-full" onClick={() => contribute(g.id)}>Add expense to {g.name}</button>
         </div>
-      ))}
+      );})}
       <form
         className="bf-form"
         key={editing?.id || 'new'}
@@ -135,7 +156,7 @@ function Goals({ plans }: { plans: Plan[] }) {
           <input type="number" name="target" min="0.01" step="0.01" required defaultValue={editing?.target} />
         </label>
         <label>
-          Saved (₹)
+          Saved separately (₹)
           <input type="number" name="saved" min="0" step="0.01" required defaultValue={editing?.saved ?? 0} />
         </label>
         <button className="bf-btn bf-main" disabled={busy}>
@@ -254,52 +275,18 @@ function Timeline({ data, month }: { data: LocalDatabaseData; month: string }) {
   );
 }
 
-export function Planning({
-  data,
-  initial,
-  add,
-}: {
+export function Planning({data, initial: month, contribute}: {
   data: LocalDatabaseData;
   initial: string;
-  add: (month: string) => void;
+  contribute: (goalId: string) => void;
 }) {
-  const [month, setMonth] = useState(initial);
   const payments = data.plans
     .filter((p): p is Bill => p.kind === 'bill')
     .sort((a, b) => b.due.localeCompare(a.due));
   const { change, message } = usePlans(data.plans);
-  const [year, m] = month.split('-').map(Number);
-  const days = new Date(year, m, 0).getDate();
-  const entries = useMemo(
-    () =>
-      getRecurringPaymentStatuses(data.recurringPayments, data.transactions, month)
-        .filter((s) => s.isActive)
-        .map(({ recurring: r, isPaid }) => ({
-          id: r.id,
-          name: r.name,
-          day: Math.min(days, Math.max(1, Math.floor(Number(r.dueDay) || 5))),
-          amount: r.amount,
-          paid: isPaid,
-        }))
-        .sort((a, b) => a.day - b.day),
-    [data, month, days],
-  );
-  const [day, pick] = useState<number>();
-  function move(by: number) {
-    setMonth(shiftMonth(month, by));
-    pick(undefined);
-  }
   return (
     <div className="mb-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <button aria-label="Previous planning month" className="bf-btn" onClick={() => move(-1)}>
-          <ChevronLeft size={16} />
-        </button>
-        <strong>{formatMonthYear(month)}</strong>
-        <button aria-label="Next planning month" className="bf-btn" onClick={() => move(1)}>
-          <ChevronRight size={16} />
-        </button>
-      </div>
+      <h2 className="text-xl font-bold">Plan</h2>
       {payments.length > 0 && (
         <details className="bf-panel">
           <summary className="font-semibold cursor-pointer">
@@ -325,62 +312,8 @@ export function Planning({
           <p role="status">{message}</p>
         </details>
       )}
-      <div className="grid gap-3 lg:grid-cols-3 items-start">
-        <section className="bf-panel">
-          <h3>
-            <CalendarDays /> Recurring payments
-          </h3>
-          <div className="grid grid-cols-7 gap-y-1 text-center">
-            {Array.from('SMTWTFS', (s, i) => (
-              <b key={i}>{s}</b>
-            ))}
-            {Array.from({ length: days }, (_, i) => i + 1).map((d) => {
-              const due = entries.filter((r) => r.day === d);
-              return (
-                <button
-                  key={d}
-                  disabled={!due.length}
-                  aria-pressed={day === d}
-                  className="h-10 rounded-lg disabled:opacity-60 enabled:font-bold enabled:bg-[var(--brufin-accent-soft)] aria-pressed:ring-2"
-                  style={{ gridColumnStart: d === 1 ? new Date(year, m - 1, 1).getDay() + 1 : undefined }}
-                  onClick={() => pick(day === d ? undefined : d)}
-                >
-                  {d}
-                  {due.length > 0 && (
-                    <span className="block text-[10px] leading-none">
-                      {due.every((x) => x.paid) ? '✓' : '•'}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          {day && (
-            <button className="bf-btn" onClick={() => pick(undefined)}>
-              Show full month
-            </button>
-          )}
-          {!entries.length && <p>Add a bill, subscription or SIP to see its due date here.</p>}
-          {entries
-            .filter((x) => !day || x.day === day)
-            .map((x) => (
-              <p key={x.id} className="flex justify-between gap-2 border-b border-[var(--brufin-line)] py-2">
-                <span>
-                  {x.day} · {x.name}
-                </span>
-                <b>
-                  {x.paid ? 'Paid' : 'Due'} {money(x.amount)}
-                </b>
-              </p>
-            ))}
-          <p className="my-3 font-bold">
-            Unpaid this month · {money(entries.reduce((s, x) => s + (x.paid ? 0 : x.amount), 0))}
-          </p>
-          <button className="bf-btn" onClick={() => add(month)}>
-            Add recurring payment
-          </button>
-        </section>
-        <Goals plans={data.plans} />
+      <div className="grid gap-3 lg:grid-cols-2 items-start">
+        <Goals data={data} contribute={contribute} />
         <Timeline data={data} month={month} />
       </div>
     </div>

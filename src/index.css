@@ -702,13 +702,6 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
-/* Very narrow phones: let the month control share remaining space without colliding with header actions. */
-@media (max-width: 359px) {
-  .app-header-grid {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-}
-
 .bf-btn {
   font-size:.75rem; line-height:1.35; font-weight:650; min-height:44px; min-width:42px;
   background:var(--brufin-surface); border:1px solid var(--brufin-line);
@@ -746,14 +739,6 @@ html[data-private] :is(input[type=number],input[inputmode=decimal],input[inputmo
 }
 .bf-actions button:is(:hover,[aria-expanded=true],[aria-pressed=true]) {
   color:var(--brufin-accent-ink); background:var(--brufin-accent-soft);
-}
-@media(max-width: 959px),(min-width:1024px) and (max-width:1199px) {
-  .app-header-grid {grid-template-columns:auto minmax(0,1fr) auto}
-}
-@media(max-width: 639px) {
-  .bf-actions button {min-width:clamp(30px,10vw,44px); padding:0}
-  .app-header-grid [data-tour=month-filter] {padding:0 .25rem; gap:.25rem; width:clamp(90px,28vw,116px)}
-  .app-header-grid [data-tour=month-filter] svg:first-child {display:none}
 }
 .bf-choice {border-bottom:1px solid var(--brufin-line); font-size:.8125rem}
 .bf-choice[open] {padding-bottom:.75rem}
@@ -808,7 +793,86 @@ html[data-private] :is(input[type=number],input[inputmode=decimal],input[inputmo
   background:var(--brufin-surface-alt); border:1px solid var(--brufin-line); border-radius:.75rem;
 }
 .bf-panel input[type=checkbox] { width:1.25rem; height:1.25rem; margin:0; }
-.bf-settings [role=tab] { flex-shrink:0; }
-.bf-settings [role=tabpanel] { min-height:0; }
 .bf-decision, [role=dialog] { color:var(--brufin-on-dark,inherit); }
 html:not(.dark) .bf-decision, html:not(.dark) [role=dialog] { color:#342922; }
+
+/* Shared destinations in Settings and More. */
+.bf-pages {
+  border:1px solid var(--brufin-line);
+  border-radius:1.25rem;
+  background:var(--brufin-surface);
+  overflow:hidden;
+}
+.bf-pages button {
+  width:100%; display:flex; align-items:center; gap:.75rem; padding:.875rem;
+  text-align:left; font-size:.9375rem; line-height:1.4; cursor:pointer;
+}
+.bf-pages button + button {border-top:1px solid var(--brufin-line)}
+.bf-pages button:is(:hover,:focus-visible,[aria-current=page]) {background:var(--brufin-surface-alt)}
+.bf-pages button:focus-visible {outline-offset:-3px}
+.bf-pages small {display:block; font-size:.8125rem; margin-top:.15rem; opacity:.8}
+.bf-page-icon {
+  display:grid; place-items:center; width:2.375rem; height:2.375rem; flex:none;
+  border-radius:.875rem; background:var(--brufin-accent-soft); color:var(--brufin-accent-ink);
+}
+.bf-pages b {font-size:.8125rem; color:var(--brufin-accent-ink)}
+.bf-pages button > svg {flex:none; opacity:.65}
+.bf-settings [role=dialog] {background:var(--brufin-canvas)}
+.bf-settings [role=dialog] > div:first-child {background:var(--brufin-surface)}
+:is(.bf-bill,.bf-settings,.bf-entry) :is(input:not([type=checkbox],[type=range],[type=radio],[type=file]),select,textarea) {
+  border-radius:.875rem; min-height:44px; font-size:1rem;
+  background:var(--brufin-surface-alt); border-color:var(--brufin-line);
+}
+:is(.bf-bill,.bf-settings,.bf-entry) button {font-size:.875rem}
+:is(.bf-bill,.bf-entry) button[type=submit], .bf-btn.bf-main {
+  background:var(--brufin-accent-bg); color:white; border-radius:.875rem; font-weight:700;
+}
+.bf-entry #quick-add-amount {font-size:1.5rem}
+.bf-entry {padding-top:calc(var(--app-safe-top) + .4rem)}
+.bf-entry-actions {padding-bottom:calc(.5rem + var(--app-safe-bottom));background:var(--brufin-surface)}
+.bf-entry-actions #another {color:var(--brufin-accent-ink)}
+.bf-entry form {overflow:hidden}
+.bf-entry [role=dialog] {max-height:min(100%,90dvh)}
+.bf-entry .bf-choice summary {flex-wrap:wrap; padding-block:.5rem}
+.bf-entry .bf-choice summary b {flex:1; min-width:4rem}
+@media(max-height:480px) {
+  .bf-entry-actions {padding-bottom:.25rem}
+  .bf-entry-actions #another {min-height:34px}
+  .bf-entry [role=dialog] {max-height:100%}
+}
+/* Equal space on both sides keeps the month centered in the screen and inside its pill. */
+.bf-month-trigger {
+  display:grid; grid-template-columns:1rem 1fr 1rem; place-items:center; gap:.375rem;
+  padding:0 .75rem; min-height:44px; min-width:9rem; border-radius:999px;
+  background:color-mix(in srgb,var(--brufin-accent-ink) 13%,var(--brufin-canvas));
+  border:1px solid color-mix(in srgb,var(--brufin-accent-ink) 32%,var(--brufin-canvas));
+  color:inherit; font-size:.875rem; font-weight:700; white-space:nowrap;
+}
+.dark .bf-month-trigger {
+  background:color-mix(in srgb,var(--brufin-accent-ink) 22%,var(--brufin-canvas));
+  color:var(--brufin-on-dark);
+}
+.bf-month-trigger:is(:hover,[aria-expanded=true]) {border-color:var(--brufin-accent-ink)}
+@media(max-width:760px) {
+  .app-header-grid {
+    grid-template-columns:repeat(3,minmax(0,1fr)) clamp(94px,28vw,144px) repeat(3,minmax(0,1fr));
+    gap:0;
+  }
+  .bf-brand {grid-column:1; justify-content:center}
+  .bf-wordmark {display:none}
+  .bf-brand button {width:100%; margin:0}
+  .bf-brand button svg {max-width:100%}
+  .bf-actions {display:contents}
+  .bf-actions button {grid-row:1; min-width:0; width:100%; padding:0}
+  .bf-actions button:nth-child(1) {grid-column:2}
+  .bf-actions button:nth-child(2) {grid-column:3}
+  .bf-actions button:nth-child(3) {grid-column:5}
+  .bf-actions button:nth-child(4) {grid-column:6}
+  .bf-actions [data-tour=settings] {grid-column:7}
+  .bf-month {grid-column:4; grid-row:1; width:100%}
+  .bf-month-trigger {width:100%; min-width:0; font-size:clamp(12px,3.35vw,15px); padding:0; gap:0; grid-template-columns:1rem 1fr 1rem}
+  .bf-month-trigger svg:first-child {visibility:hidden}
+}
+@media(max-width:360px) {
+  .bf-month-trigger {grid-template-columns:12px 1fr 12px}
+}

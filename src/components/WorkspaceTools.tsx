@@ -211,7 +211,7 @@ export function WorkspaceTools({
   month,
   rows,
   edit,
-  add,
+  contribute,
   tool, open,
   setPeriod,
 }: {
@@ -219,7 +219,7 @@ export function WorkspaceTools({
   month: string;
   rows: Transaction[];
   edit: (row: Transaction) => void;
-  add: (month: string) => void;
+  contribute: (goalId: string) => void;
   tool: string;
   open:(tool: 'search'|'plan'|'')=>void;
 }) {
@@ -252,7 +252,7 @@ export function WorkspaceTools({
           key={month}
           initial={month === 'All' ? getCurrentMonthKey() : month}
           data={getLocalDatabaseData()}
-          add={add}
+          contribute={contribute}
         />
       )}
     </>
