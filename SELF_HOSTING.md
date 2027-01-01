@@ -142,3 +142,34 @@ On first connection, BruFin asks which data copy to use because it cannot safely
 - **Data conflict:** Review the choices in Settings. Export a JSON backup first if you are unsure.
 
 Use backups and sample data while evaluating self-hosted sync before making the server your only copy.
+
+
+## Optional Portainer auto-update
+
+BruFin keeps routine releases compatible with the existing SQLite database and persistent Docker volume. Keep the volume named `brufin-data`; auto-updating an image does not back it up. Watchtower can check once a day and update only containers explicitly opted in.
+
+Add this label under the BruFin service:
+
+```yaml
+labels:
+  - com.centurylinklabs.watchtower.enable=true
+```
+
+Add this service to the same Portainer stack:
+
+```yaml
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: brufin-watchtower
+    restart: unless-stopped
+    environment:
+      WATCHTOWER_CLEANUP: "true"
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_SCHEDULE: "0 0 4 * * *"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+```
+
+This checks daily at 04:00 host time and replaces the container when its image tag changes. Keep BruFin on `latest` only for compatible releases. For a release that requires a database reset, data import, or another manual migration, pin `BRUFIN_IMAGE` to the last compatible version and do not opt that stack into auto-update until you have backed up the data and followed the migration steps.
+
+Before a major update, export a JSON backup from the web app and back up the SQLite data volume. Updates to the web app and Android APK do not automatically erase user data; install Android updates over the existing app, and keep the server's `/data` volume. The app's update check validates saved data before applying web updates.
