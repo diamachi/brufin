@@ -802,7 +802,7 @@ export const App: React.FC = () => {
           <React.Suspense fallback={<div className="py-10 text-center text-sm text-slate-500">Loading view…</div>}>
           <div key={activeTab} className="animate-viewIn">
           {activeTab === 'dashboard' && (
-            <DashboardView add={handleOpenQuickAdd} recurring={recurringPayments} plans={plans}
+            <DashboardView add={handleOpenQuickAdd}
               viewMonth={month => { setPeriod(null); setSelectedMonth(month); goExpenses(); }} onEditTransaction={handleEditTransaction}
               transactions={transactions}
               monthlyTarget={monthlyTarget}
@@ -850,8 +850,6 @@ export const App: React.FC = () => {
               onDeleteTransaction={handleDeleteTransaction}
               onOpenQuickAdd={handleOpenQuickAdd}
               onBackToMonitor={goDashboard}
-              creditCards={creditCards}
-              paymentMethods={paymentMethods}
               incomeCategories={incomeCategories}
             />
           )}

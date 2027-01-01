@@ -375,7 +375,6 @@ export const SettingsModal: React.FC<Props> = ({
               <section className="bf-panel">
                 <h3>Dashboard and privacy</h3>
                 {[
-                  ['bills','Upcoming bills',true],
                   ['distribution','Spending breakdown',true],
                   ['private','Hide amounts at launch',false],
                   ['background','Hide amounts when leaving BruFin',false],

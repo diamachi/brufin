@@ -16,9 +16,9 @@ import {
   ArrowLeft,
   TrendingUp,
 } from 'lucide-react';
-import { Transaction, CreditCard, PaymentMethodItem } from '../types';
+import { Transaction } from '../types';
 import { formatINR, formatDateLabel, formatMonthYear } from '../utils/dateUtils';
-import { getCategoryMeta, getCategoryOptions, getPaymentModes, getThemedCategoryColor } from '../utils/categories';
+import { getCategoryMeta, getCategoryOptions, getThemedCategoryColor } from '../utils/categories';
 import { CategoryIcon } from './CategoryIcon';
 import { ScreenSummaryHeader } from './ScreenHeaders';
 
@@ -29,8 +29,6 @@ interface Props {
   onDeleteTransaction: (id: string) => void;
   onOpenQuickAdd: () => void;
   onBackToMonitor: () => void;
-  creditCards?: CreditCard[];
-  paymentMethods?: PaymentMethodItem[];
   incomeCategories?: string[];
 }
 
@@ -114,8 +112,6 @@ const IncomeViewComponent: React.FC<Props> = ({
   onDeleteTransaction,
   onOpenQuickAdd,
   onBackToMonitor,
-  creditCards = [],
-  paymentMethods = [],
   incomeCategories,
 }) => {
   const period = React.useContext(Range);
@@ -125,13 +121,16 @@ const IncomeViewComponent: React.FC<Props> = ({
   const [paymentModeFilter, setPaymentModeFilter] = useState('All');
   const [showFilters, setShowFilters] = useState(false);
 
-  const paymentModes = useMemo(() => getPaymentModes(creditCards, paymentMethods), [creditCards, paymentMethods]);
   const categoryOptions = useMemo(() => getCategoryOptions('Income', incomeCategories), [incomeCategories]);
 
   // Income-only transactions
   const incomeTransactions = useMemo(() => {
     return transactions.filter((t) => t.type === 'Income');
   }, [transactions]);
+
+  const channels = useMemo(() => Array.from(new Set(incomeTransactions
+    .filter(row => categoryFilter === 'All' || row.category === categoryFilter)
+    .map(row => row.paymentMode).filter(Boolean))), [incomeTransactions, categoryFilter]);
 
   // Filtered income transactions
   const filtered = useMemo(() => {
@@ -255,7 +254,7 @@ const IncomeViewComponent: React.FC<Props> = ({
                 </label>
                 <select
                   value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  onChange={(e) => { setCategoryFilter(e.target.value); setPaymentModeFilter('All'); }}
                   className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-2.5 py-2 text-xs text-slate-800 dark:text-white focus:outline-none"
                 >
                   <option value="All">All Categories</option>
@@ -275,8 +274,8 @@ const IncomeViewComponent: React.FC<Props> = ({
                   className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-2.5 py-2 text-xs text-slate-800 dark:text-white focus:outline-none"
                 >
                   <option value="All">All Channels</option>
-                  {paymentModes.map((pm) => (
-                    <option key={pm.name} value={pm.name}>{pm.name}</option>
+                  {channels.map(channel => (
+                    <option key={channel} value={channel}>{channel}</option>
                   ))}
                 </select>
               </div>

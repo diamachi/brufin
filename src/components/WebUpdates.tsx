@@ -48,7 +48,7 @@ const highlights: Record<string, string[]> = {
   '0.9.8': [
     'Edit recurring bills from Expenses or Settings.',
     'Pick a saved card or add one while logging an expense.',
-    'See your daily allowance and upcoming bills. Search Settings to customize the dashboard and hide amounts.',
+    'See your daily allowance. Search Settings to customize the dashboard and hide amounts.',
     'Archive old cards and review payment due dates. With recovery enabled, find a copy before your last transaction deletion in Settings → Data.',
   ],
   '0.9.7': [

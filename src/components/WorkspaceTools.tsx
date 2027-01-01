@@ -81,7 +81,7 @@ export function MonthReview({
           return (
             <div key={key} className="min-w-0">
               {key === 'Savings' ? <span>{key}</span> : (
-                <button className="inline-flex items-center hover:underline" onClick={key === 'Income' ? income : expenses}>
+                <button className="inline-flex items-center rounded-lg font-semibold text-[var(--brufin-accent-ink)] hover:underline" onClick={key === 'Income' ? income : expenses}>
                   {key}<ChevronRight size={12} aria-hidden/>
                 </button>
               )}
@@ -96,11 +96,11 @@ export function MonthReview({
         })}
       </div>
       <div className="flex items-center justify-between gap-2 mt-1 -mb-2 font-semibold text-[var(--brufin-accent-ink)]">
-        <button className="flex items-center gap-1 min-h-11" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <button className="flex items-center gap-1 min-h-11 rounded-xl px-1" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           {expanded && canCompare ? 'vs ' + formatMonthYearShort(previous) : 'Compare'}
           <ChevronDown size={14} aria-hidden className={expanded ? 'rotate-180' : ''}/>
         </button>
-        {history && <button className="flex items-center gap-1 min-h-11" onClick={history}>
+        {history && <button className="flex items-center gap-1 min-h-11 rounded-xl px-1" onClick={history}>
           Balance history <ChevronRight size={14} aria-hidden/>
         </button>}
       </div>

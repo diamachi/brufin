@@ -117,6 +117,8 @@ export const QuickAddModal: React.FC<Props> = ({
   const [calculator, showCalculator] = useState(false);
   const [copying, setCopying] = useState(false);
   const editing = copying ? null : initialData;
+  const finalCategory = category === 'Other' && customCategory.trim() ? customCategory.trim() : category;
+  const salary = type === 'Income' && finalCategory.trim().toLowerCase() === 'salary';
   const categoryOptions = initialData && !categories.some((item) => item.name === category)
     ? [...categories, getCategoryMeta(category, type === 'Income')]
     : categories;
@@ -169,6 +171,7 @@ export const QuickAddModal: React.FC<Props> = ({
     const preferred = !editing && favourites(rows,newType).find(t =>
       options.some(c=>c.name===t.category) && paymentModes.some(m=>m.name===t.paymentMode));
     if (preferred) setPaymentMode(preferred.paymentMode);
+    else if (!paymentModes.some(m => m.name === paymentMode)) setPaymentMode(paymentModes[0]?.name || 'Other');
     setCategory(preferred?.category || options[0]?.name || (newType === 'Expense' ? EXPENSE_CATEGORIES[0].name : INCOME_CATEGORIES[0].name));
     setShowNewCategory(false);
     setNewCategoryName('');
@@ -239,9 +242,11 @@ export const QuickAddModal: React.FC<Props> = ({
     }
 
     if (!category) return setError('Choose a category.');
-    if (!editing && !paymentModes.some(m => m.name === paymentMode)) return setError('Select an available payment method.');
-    const finalCategory = category === 'Other' && customCategory.trim() ? customCategory.trim() : category;
-    const finalPaymentMode = paymentMode === 'Other' && customPaymentMode.trim() ? customPaymentMode.trim() : paymentMode;
+    if (!salary && !editing && !paymentModes.some(m => m.name === paymentMode)) return setError('Select an available payment method.');
+    const existingSalary = editing?.type === 'Income' && editing.category.trim().toLowerCase() === 'salary';
+    const finalPaymentMode = salary
+      ? (existingSalary ? editing.paymentMode : 'Bank')
+      : paymentMode === 'Other' && customPaymentMode.trim() ? customPaymentMode.trim() : paymentMode;
 
     setSaving(true);
     try {
@@ -505,6 +510,7 @@ export const QuickAddModal: React.FC<Props> = ({
             )}
           </details>
 
+          {!salary && <>
           <div className="bf-options" role="group" aria-label="Frequent payments">
             {choices.map(name => <button type="button" key={name} aria-pressed={paymentMode === name}
               onClick={() => setPaymentMode(name)}>{label(name)}</button>)}
@@ -633,6 +639,7 @@ export const QuickAddModal: React.FC<Props> = ({
               />
             )}
           </details>
+          </>}
 
           {/* Description */}
           <div>
@@ -653,7 +660,7 @@ export const QuickAddModal: React.FC<Props> = ({
             {suggestion && suggestion.category !== category && <button className="bf-btn mt-2" type="button" onClick={() => setCategory(suggestion.category)}>
               Use previous category · {suggestion.category}
             </button>}
-            {suggestion && suggestion.paymentMode !== paymentMode && <button type="button" className="bf-btn" onClick={() => setPaymentMode(suggestion.paymentMode)}>Use {label(suggestion.paymentMode)}</button>}
+            {!salary && suggestion && suggestion.paymentMode !== paymentMode && <button type="button" className="bf-btn" onClick={() => setPaymentMode(suggestion.paymentMode)}>Use {label(suggestion.paymentMode)}</button>}
             <datalist id="recent-descriptions">{recentDescriptions.map(desc=><option value={desc} key={desc}/>)}</datalist>
           </div>
 

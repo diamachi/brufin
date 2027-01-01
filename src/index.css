@@ -761,6 +761,31 @@ html[data-private] :is(input[type=number],input[inputmode=decimal],input[inputmo
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+.bf-welcome-options button {
+  border:1px solid var(--brufin-accent-ink);
+  border-radius:1rem;
+  padding:.875rem 1rem;
+  background:color-mix(in srgb,var(--brufin-accent-ink) 7%,var(--brufin-surface));
+}
+.bf-welcome-options button:is(:hover,:focus-visible,:active) {
+  background:color-mix(in srgb,var(--brufin-accent-ink) 15%,var(--brufin-surface));
+}
+.bf-welcome-options button:focus-visible {
+  outline:2px solid var(--brufin-accent-ink);
+  outline-offset:3px;
+}
+.dashboard-container :is(.dashboard-summary-grid > *, .expense-distribution-container, .dashboard-portfolio-grid > *) {
+  border-radius:1.375rem;
+  border-color:color-mix(in srgb,currentColor 22%,var(--brufin-surface));
+  box-shadow:0 2px 5px rgb(35 20 12 / .07);
+}
+.dashboard-summary-grid > .bf-panel {padding:1rem}
+.dashboard-summary-grid button[aria-expanded=true] {background:var(--brufin-accent-soft)}
+nav .brufin-segment[aria-current=page] {
+  background:var(--brufin-accent-ink);
+  color:var(--brufin-surface);
+  border-color:transparent;
+}
 .bf-decision p { margin-bottom: 1rem; }
 .bf-decision::backdrop { background: rgb(0 0 0 / .62); }
 .bf-decision button, .bf-btn, [role=dialog] button, .bf-choice summary, .bf-options button {

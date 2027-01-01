@@ -75,6 +75,20 @@ try {
   await page.goto('http://127.0.0.1:8101');
   await page.locator('#onboarding-title').waitFor();
   await shot('after-welcome');
+  const welcome = page.locator('.bf-welcome-options button');
+  assert.equal(await welcome.count(),2);
+  for (const option of await welcome.all()) {
+    const style = await option.evaluate(el => {
+      const css = getComputedStyle(el);
+      return [parseFloat(css.borderRadius),parseFloat(css.paddingLeft),css.backgroundColor];
+    });
+    assert.ok(style[0] >= 12 && style[1] >= 12 && style[2] !== 'rgba(0, 0, 0, 0)');
+  }
+  await page.keyboard.press('Tab');
+  await shot('welcome-focus');
+  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  await shot('welcome-dark');
+  await page.evaluate(() => document.documentElement.classList.remove('dark'));
   await page.getByRole('button',{name:/Start fresh/i}).first().click();
   await button('Skip').click();
   await card('Everyday');
@@ -175,7 +189,7 @@ try {
   await page.locator('#settings-tab-payment').waitFor();
   await shot('settings-list');
   await page.locator('#settings-tab-general').click();
-  const check = page.getByRole('checkbox',{name:'Upcoming bills'});
+  const check = page.getByRole('checkbox',{name:'Spending breakdown'});
   await check.uncheck();
   await shot('settings-checkboxes');
   await check.check();
@@ -206,6 +220,22 @@ try {
   await page.locator('#quick-add-payment-label').click();
   await page.locator('.bf-entry-actions').getByText('Cancel').click();
   await page.locator('#quick-add-amount').waitFor({state:'hidden'});
+  await button('Dashboard').click();
+  await page.locator('.dashboard-container').waitFor();
+  assert.equal(await page.locator('.dashboard-container').getByText(/Upcoming and unpaid bills|Broadband/).count(),0);
+  await shot('dashboard-light');
+  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  await shot('dashboard-dark');
+  await page.locator('[data-tour=quick-add]:visible').first().click();
+  const form = page.locator('.bf-entry');
+  await form.getByRole('button',{name:'Income',exact:true}).click();
+  await form.locator('[aria-label="Recent categories"]').getByText('Salary',{exact:true}).click();
+  assert.equal(await form.locator('#quick-add-payment-label,[aria-label="Frequent payments"]').count(),0);
+  await form.locator('#quick-add-amount').fill('50000');
+  await shot('salary');
+  await form.locator('button[type=submit]').click();
+  await page.locator('#quick-add-amount').waitFor({state:'hidden'});
+  assert.equal((await ledger())[1].find(t => t.category === 'Salary').paymentMode,'Bank');
   await page.evaluate(() => {
     localStorage.setItem('brufin_theme','dark');
     localStorage.setItem('brufin_color_palette','monochrome');
