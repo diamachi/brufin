@@ -41,6 +41,8 @@ export function validateData(data: Record<string, unknown>, complete = false): L
           break;
         case 'creditCards':
           if (!text(row.shortName) || !text(row.name) || !text(row.bank) || typeof row.last4 !== 'string' ||
+              (row.archived != null && typeof row.archived !== 'boolean') ||
+              (row.dueDay != null && (!Number.isInteger(row.dueDay) || row.dueDay < 1 || row.dueDay > 31)) ||
               !positive(row.limit) || !Number.isInteger(row.statementDay) || row.statementDay < 1 || row.statementDay > 31 ||
               (row.previousNames != null && (!Array.isArray(row.previousNames) || !row.previousNames.every(text)))) throw invalid();
           break;

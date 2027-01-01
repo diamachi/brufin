@@ -74,7 +74,7 @@ export const AddRecurringModal: React.FC<Props> = ({
     }
   }, [initialData, isOpen, defaultCategory, defaultMonth]);
 
-  const paymentModes = useMemo(() => getPaymentModes(creditCards, paymentMethods), [creditCards, paymentMethods]);
+  const paymentModes = useMemo(() => getPaymentModes(creditCards.filter(c => !c.archived), paymentMethods), [creditCards, paymentMethods]);
   const categoryOptions = useMemo(() => {
     const options = getCategoryOptions('Expense', expenseCategories);
     return initialData && !options.some((item) => item.name === category)

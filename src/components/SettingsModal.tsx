@@ -136,7 +136,10 @@ export const SettingsModal: React.FC<Props> = ({
   theme,
   onThemeChange,
 }) => {
-  const [activeSection, setActiveSection] = useState<SettingsSection>('general');
+  const [activeSection, setActiveSection] = useState<SettingsSection>(initialAnchor === 'payment' ? 'payment' : 'general');
+  const [query, search] = useState('');
+  const keywords = { general: 'theme tour privacy scale dashboard haptics', budget: 'spending income', cards: 'archive nickname due', payment: 'recurring cash upi', data: 'import backup restore delete recovery' };
+  const results = SECTION_TABS.filter(tab => (tab.label + ' ' + keywords[tab.id]).toLowerCase().includes(query.trim().toLowerCase()));
   const [targetInput, setTargetInput] = useState(monthlyTarget.toString());
   useEffect(() => {
     if (isOpen) setTargetInput(monthlyTarget.toString());
@@ -352,7 +355,7 @@ export const SettingsModal: React.FC<Props> = ({
     onClose={() => setEditor(null)} />;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 p-4 flex items-center justify-center animate-fadeIn" onClick={onClose}>
+    <div className="bf-settings fixed inset-0 z-50 overflow-y-auto bg-black/75 p-4 flex items-center justify-center animate-fadeIn" onClick={onClose}>
       <div
         ref={dialogRef}
         role="dialog"
@@ -378,13 +381,18 @@ export const SettingsModal: React.FC<Props> = ({
           </button>
         </div>
 
+        <div className="px-4 pt-2">
+          <input type="search" className="bf-input w-full" aria-label="Search settings" placeholder="Search settings" value={query} onChange={e => search(e.target.value)}/>
+          {query && <div className="bf-options">{results.length ? results.map(tab => <button key={tab.id}
+            onClick={() => { search(''); goToSection(tab.id); }}>{tab.label}</button>) : <p role="status">No matches</p>}</div>}
+        </div>
         {/* Section Tabs */}
         <div className="px-5 pt-3 pb-3 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)]">
           <div
             role="tablist"
             aria-label="Settings sections"
             onKeyDown={handleTabKeyDown}
-            className="grid grid-cols-2 gap-1 rounded-2xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] p-1.5 "
+            className="flex overflow-x-auto gap-1 rounded-2xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] p-1.5 "
           >
             {SECTION_TABS.map((tab) => (
               <button
@@ -874,7 +882,7 @@ export const SettingsModal: React.FC<Props> = ({
                   Cards you save here become selectable in <strong>Add expense → Payment &amp; cards</strong>. Choosing one records the expense against that card.
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Remove a card to take it out of future expense options. Past expenses remain in your history.
+                  Archive to keep cycle reports and hide the card from new expenses. Removing keeps expense labels but ends card reporting.
                 </p>
               </div>
               <button type="button" className="bf-btn flex min-h-11 w-full items-center justify-center gap-2"
@@ -889,12 +897,14 @@ export const SettingsModal: React.FC<Props> = ({
                 </div>
               ) : <ul className="divide-y divide-[var(--brufin-line)]">
                 {creditCards.map(card => (
-                  <li key={card.id} className="flex min-h-14 items-center gap-3 py-2">
+                  <li key={card.id} className="flex flex-wrap min-h-14 items-center gap-2 py-2">
                     <CreditCard size={19} className="shrink-0 text-[var(--brufin-accent-ink)]" />
                     <div className="min-w-0 flex-1 break-words">
                       <strong className="block text-sm">{card.shortName}</strong>
                       <span className="text-xs text-slate-500 dark:text-slate-400">{card.bank} · •••• {card.last4}</span>
                     </div>
+                    <button type="button" className="text-sm" onClick={() => void onUpdateCreditCards(creditCards.map(c =>
+                      c.id === card.id ? {...c, archived: !card.archived} : c))}>{card.archived ? 'Unarchive' : 'Archive'}</button>
                     <button type="button" onClick={() => setEditor(card)}
                       aria-label={`Edit ${card.shortName}`} className="min-h-11 rounded-lg px-2 text-xs font-semibold text-[var(--brufin-accent-ink)] hover:bg-[var(--brufin-surface-alt)]">
                       Edit

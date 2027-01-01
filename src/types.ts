@@ -24,6 +24,8 @@ export interface CreditCard {
   bank: string;
   last4: string;
   limit: number;
+  dueDay?: number;
+  archived?: boolean;
   statementDay: number; // day of month, e.g. 20
   cardTone?: 'theme' | 'clay' | 'coffee' | 'pine' | 'ocean' | 'plum';
   // Keep styling metadata from earlier exports separate from explicit colour choices.

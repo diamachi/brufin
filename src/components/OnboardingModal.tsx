@@ -17,6 +17,7 @@ export const OnboardingModal: React.FC<Props> = ({
   onSelectDemo,
   onSelectFresh,
 }) => {
+  const [busy, wait] = React.useState(false);
   const dialogRef = useModalDialog<HTMLDivElement>(isOpen, () => {}, { closeOnEscape: false });
   if (!isOpen) return null;
 
@@ -41,20 +42,20 @@ export const OnboardingModal: React.FC<Props> = ({
         </div>
 
           <div className="divide-y divide-[var(--brufin-line)] dark:divide-[var(--brufin-line)]">
-            <button type="button" onClick={onSelectDemo} className="group flex min-h-11 w-full items-start justify-between gap-3 py-4 text-left transition-colors">
+            <button type="button" disabled={busy} onClick={async () => { wait(true); try { await onSelectDemo(); } finally { wait(false); } }} className="group flex min-h-11 w-full items-start justify-between gap-3 py-4 text-left transition-colors">
               <div className="space-y-1">
                 <span className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-[var(--brufin-accent-ink)]">
-                  <Database className="h-4 w-4 shrink-0" />Use demo data and explore
+                  <Database className="h-4 w-4 shrink-0" />Explore demo
                   <span className="rounded-full bg-[var(--brufin-accent-bg)] px-2 py-0.5 text-xs uppercase text-white">Demo</span>
                 </span>
-                <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">Load sample transactions, cards, balances, and investments to try the app. Replace them with your own data later.</p>
+                <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">Explore sample records stored on this device until you clear the demo.</p>
               </div>
               <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-[var(--brufin-accent-ink)] transition-transform group-hover:translate-x-0.5" />
             </button>
 
-            <button type="button" onClick={onSelectFresh} className="group flex min-h-11 w-full items-start justify-between gap-3 py-4 text-left transition-colors">
+            <button type="button" disabled={busy} onClick={async () => { wait(true); try { await onSelectFresh(); } finally { wait(false); } }} className="group flex min-h-11 w-full items-start justify-between gap-3 py-4 text-left transition-colors">
               <div className="space-y-1">
-                <span className="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-[var(--brufin-on-dark)]"><HardDrive className="h-4 w-4 shrink-0 text-slate-500" />Use standalone on this device</span>
+                <span className="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-[var(--brufin-on-dark)]"><HardDrive className="h-4 w-4 shrink-0 text-slate-500" />Start fresh</span>
                 <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">Start with an empty database stored only on this phone or browser.</p>
               </div>
               <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" />
@@ -66,14 +67,12 @@ export const OnboardingModal: React.FC<Props> = ({
           <div>
             <h3 className="font-bold">Track credit card spending?</h3>
             <p className="mt-1 text-slate-600 dark:text-slate-300">
-              Add cards in <strong>Settings → Credit cards</strong>. They’ll then appear in
-              <strong> Add expense → Payment &amp; cards</strong>, where you choose the card used for that expense.
-              You can also add a card from the expense form.
+              Add a card once during setup or in Settings → Credit cards. Choose it under Payment &amp; cards when you log an expense.
             </p>
           </div>
         </aside>
         <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-          A short tour follows. You can skip it anytime.
+          Budget, cards and the tour are optional.
         </p>
 
         <div className="flex items-center justify-center gap-2 border-t border-[var(--brufin-line)]/70 pt-3 text-xs text-slate-400 dark:border-[var(--brufin-line)] dark:text-slate-500">

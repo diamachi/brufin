@@ -1,6 +1,8 @@
 /**
  * Creates or edits transactions. Form state is initialized from an existing record or defaults, validated, and passed to onSave.
  */
+import { decide } from './decision';
+import { preferences } from '../utils/preferences';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Check, RotateCcw, Plus, Calculator } from 'lucide-react';
@@ -14,6 +16,7 @@ import { useModalDialog } from '../hooks/useModalDialog';
 import { CardEditor, type CardActions } from './CardEditor';
 
 interface Props extends CardActions {
+  preferredCard?: string;
   rows: Transaction[];
   isOpen: boolean;
   onClose: () => void;
@@ -28,7 +31,7 @@ interface Props extends CardActions {
 }
 
 export const QuickAddModal: React.FC<Props> = ({
-  rows,
+  rows, preferredCard,
   isOpen,
   onClose,
   onSave,
@@ -65,7 +68,30 @@ export const QuickAddModal: React.FC<Props> = ({
   const [addingCard, setAddingCard] = useState(false);
   const dialogRef = useModalDialog<HTMLDivElement>(isOpen && !addingCard, onClose, { initialFocusRef: amountRef });
 
-  const paymentModes = useMemo(() => getPaymentModes(creditCards, paymentMethods), [creditCards, paymentMethods]);
+  const active = useMemo(() => creditCards.filter(c => !c.archived), [creditCards]);
+  const paymentModes = useMemo(() => getPaymentModes(active, paymentMethods), [active, paymentMethods]);
+  function label(name: string) {
+    const card = active.find(c => c.name === name);
+    return card ? card.shortName + (card.last4 && card.last4 !== '0000' ? ' · ' + card.last4 : '') : name;
+  }
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!isOpen || !viewport || addingCard) return;
+    const fit = () => {
+      const sheet = dialogRef.current?.parentElement;
+      if (sheet) {
+        sheet.style.top = viewport.offsetTop + 'px';
+        sheet.style.height = viewport.height + 'px';
+      }
+    };
+    fit();
+    viewport.addEventListener('resize', fit);
+    viewport.addEventListener('scroll', fit);
+    return () => {
+      viewport.removeEventListener('resize', fit);
+      viewport.removeEventListener('scroll', fit);
+    };
+  }, [isOpen, addingCard, dialogRef]);
   const categories = useMemo(
     () => getCategoryOptions(type, type === 'Expense' ? expenseCategories : incomeCategories),
     [type, expenseCategories, incomeCategories]
@@ -73,6 +99,19 @@ export const QuickAddModal: React.FC<Props> = ({
   const frequent = useMemo(() => isOpen ? favourites(rows, type).filter(t =>
     categories.some(c => c.name === t.category) && paymentModes.some(m => m.name === t.paymentMode)) : [],
     [rows, type, categories, paymentModes, isOpen]);
+  const choices = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (isOpen) for (const row of rows) if (row.type === type)
+      counts.set(row.paymentMode, (counts.get(row.paymentMode) || 0) + 1);
+    const top = paymentModes.map(p => p.name).filter(name => name !== 'Other')
+      .sort((a,b) => (counts.get(b) || 0) - (counts.get(a) || 0)).slice(0,3);
+    if (type === 'Expense' && active.length && !active.some(c => top.includes(c.name)))
+      top.splice(2,1,active[0].name);
+    return top;
+  }, [rows, type, active, paymentModes, isOpen]);
+  const recent = useMemo(() => [...new Set([...frequent].sort((a,b) => b.date.localeCompare(a.date))
+    .map(t => t.category).concat(categories.map(c => c.name)))].filter(c => c !== 'Other').slice(0,3), [frequent, categories]);
+  const value = calculateAmount(amount);
   const suggestion = description.trim() && frequent.find(t =>
     t.description.trim().toLowerCase() === description.trim().toLowerCase());
   const [calculator, showCalculator] = useState(false);
@@ -107,7 +146,8 @@ export const QuickAddModal: React.FC<Props> = ({
     setDescription('');
     setAmount('');
     if (frequent[0]?.type === 'Expense') setCategory(frequent[0].category);
-    setPaymentMode(frequent[0]?.type === 'Expense' ? frequent[0].paymentMode : paymentModes[0]?.name || 'UPI');
+    setPaymentMode(active.find(c => c.name === preferredCard)?.name ||
+      (frequent[0]?.type === 'Expense' ? frequent[0].paymentMode : paymentModes[0]?.name || 'UPI'));
     setCustomPaymentMode('');
     setDate(getTodayDateString());
     setRemarks('');
@@ -195,6 +235,9 @@ export const QuickAddModal: React.FC<Props> = ({
       return;
     }
 
+    if (!category) return setError('Choose a category.');
+    if (!editing && !paymentModes.some(m => m.name === paymentMode)) return setError('Select an available payment method.');
+    const again = (e.nativeEvent as SubmitEvent).submitter?.id === 'another';
     const finalCategory = category === 'Other' && customCategory.trim() ? customCategory.trim() : category;
     const finalPaymentMode = paymentMode === 'Other' && customPaymentMode.trim() ? customPaymentMode.trim() : paymentMode;
 
@@ -213,10 +256,17 @@ export const QuickAddModal: React.FC<Props> = ({
       };
       const key = signature(entry);
       if (rows.some(row => row.id !== editing?.id && row.date === entry.date && signature(row) === key)
-          && !confirm('A matching entry already exists for this date, amount, category and payment method. Save another?')) return;
+          && !await decide('A matching entry already exists for this date, amount, category and payment method. Save another?', 'Save another')) return;
       const saved = await onSave(entry, copying);
       if (!saved) {
         setError('Could not save your entry. Check device storage and try again.');
+        return;
+      }
+      if (preferences.getItem('bf.vibrate') === 'true') navigator.vibrate?.(18);
+      if (again) {
+        setAmount(''); setCategory(''); setCustomCategory(''); setDescription(''); setRemarks(''); setError('');
+        showCalculator(false);
+        requestAnimationFrame(() => amountRef.current?.focus());
         return;
       }
     } finally {
@@ -243,7 +293,7 @@ export const QuickAddModal: React.FC<Props> = ({
         aria-modal="true"
         aria-labelledby="quick-add-title"
         tabIndex={-1}
-        className="w-full max-w-lg max-h-[92vh] sm:max-h-[85vh] bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden text-slate-800 dark:text-slate-100 outline-none"
+        className="w-full max-w-lg max-h-full sm:max-h-[85dvh] bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden text-slate-800 dark:text-slate-100 outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -358,8 +408,12 @@ export const QuickAddModal: React.FC<Props> = ({
             </div>}
           </div>
 
+          <div className="bf-options" role="group" aria-label="Recent categories">
+            {recent.map(name => <button key={name} type="button" aria-pressed={category === name}
+              onClick={() => setCategory(name)}>{name}</button>)}
+          </div>
           <details className="bf-choice">
-            <summary><span id="quick-add-category-label">Category</span><b>{category==='Other' && customCategory || category}</b></summary>
+            <summary><span id="quick-add-category-label">Category</span><b>{category==='Other' && customCategory || category || 'Choose'}</b></summary>
             <div role="group" aria-labelledby="quick-add-category-label" className="grid max-h-60 grid-cols-1 gap-2 overflow-y-auto pr-1 min-[520px]:grid-cols-2 sm:grid-cols-3">
               {categoryOptions.map((c) => {
                 const isSelected = category === c.name;
@@ -450,41 +504,24 @@ export const QuickAddModal: React.FC<Props> = ({
             )}
           </details>
 
-          {/* Description */}
-          <div>
-            <label htmlFor="quick-add-description" className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
-              Description
-            </label>
-            <div className="relative">
-              <input
-                id="quick-add-description" list="recent-descriptions"
-                type="text"
-                placeholder={type === 'Expense' ? 'e.g. Lunch or groceries' : 'e.g. Salary or interest'}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="min-h-11 w-full bg-white dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] focus:border-[var(--brufin-accent-border)] focus:ring-1 focus:ring-[var(--brufin-accent-ink)] rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-[var(--brufin-on-dark)] placeholder-slate-400 focus:outline-none transition-colors"
-              />
-            </div>
-            {/* Suggestions */}
-            {suggestion && suggestion.category !== category && <button className="bf-btn mt-2" type="button" onClick={() => setCategory(suggestion.category)}>
-              Use previous category · {suggestion.category}
-            </button>}
-            <datalist id="recent-descriptions">{recentDescriptions.map(desc=><option value={desc} key={desc}/>)}</datalist>
+          <div className="bf-options" role="group" aria-label="Frequent payments">
+            {choices.map(name => <button type="button" key={name} aria-pressed={paymentMode === name}
+              onClick={() => setPaymentMode(name)}>{label(name)}</button>)}
+            {type === 'Expense' && !active.length && <button type="button" onClick={() => setAddingCard(true)}>+ Add credit card</button>}
           </div>
-
           <details className="bf-choice">
             <summary className="py-2">
               <span id="quick-add-payment-label">
-                {type === 'Expense' ? 'Payment & cards' : 'Payment'}
+                {type === 'Expense' ? 'Payment & cards · More' : 'Payment · More'}
                 {type === 'Expense' && (
                   <small className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-[var(--brufin-accent-ink)]">
                     <CategoryIcon name="CreditCard" className="h-3.5 w-3.5" />
-                    {creditCards.length === 0 ? 'Add your first card'
-                      : creditCards.length === 1 ? '1 card available' : `${creditCards.length} cards available`}
+                    {active.length === 0 ? 'Add your first card'
+                      : active.length === 1 ? '1 card available' : `${active.length} cards available`}
                   </small>
                 )}
               </span>
-              <b>{paymentMode === 'Other' && customPaymentMode || paymentMode}</b>
+              <b>{paymentMode === 'Other' && customPaymentMode || label(paymentMode)}</b>
             </summary>
             {type === 'Expense' && (
               <div role="group" aria-label="Credit cards" className="mb-3 space-y-2 border-b border-[var(--brufin-line)] pb-3">
@@ -495,7 +532,7 @@ export const QuickAddModal: React.FC<Props> = ({
                     <Plus size={15}/> Add credit card
                   </button>
                 </div>
-                {creditCards.length === 0 && <p className="text-xs">Add a card here or in Settings → Credit cards. It will appear here for future expenses.</p>}
+                {active.length === 0 && <p className="text-xs">Add a card here or in Settings → Credit cards. It will appear here for future expenses.</p>}
                 <div className="flex flex-wrap gap-1.5">
                   {paymentModes.filter(pm => 'cardId' in pm).map(pm => (
                     <button key={pm.id} type="button" aria-pressed={paymentMode === pm.name}
@@ -505,7 +542,7 @@ export const QuickAddModal: React.FC<Props> = ({
                         event.currentTarget.closest('details')!.open = false;
                       }}>
                       <CategoryIcon name={pm.icon} className="h-4 w-4 shrink-0" />
-                      <span className="min-w-0 break-words">{pm.name.replace('Credit Card - ', '')}</span>
+                      <span className="min-w-0 break-words">{paymentMode === pm.name && '✓ '}{label(pm.name)}</span>
                     </button>
                   ))}
                 </div>
@@ -527,7 +564,7 @@ export const QuickAddModal: React.FC<Props> = ({
                     }`}
                   >
                     <CategoryIcon name={pm.icon} className="w-3.5 h-3.5" />
-                    <span>{pm.name.replace('Credit Card - ', 'CC: ')}</span>
+                    <span>{isSelected && '✓ '}{label(pm.name)}</span>
                   </button>
                 );
               })}
@@ -596,6 +633,29 @@ export const QuickAddModal: React.FC<Props> = ({
             )}
           </details>
 
+          {/* Description */}
+          <div>
+            <label htmlFor="quick-add-description" className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+              Description
+            </label>
+            <div className="relative">
+              <input
+                id="quick-add-description" list="recent-descriptions"
+                type="text"
+                placeholder={type === 'Expense' ? 'e.g. Lunch or groceries' : 'e.g. Salary or interest'}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="min-h-11 w-full bg-white dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] focus:border-[var(--brufin-accent-border)] focus:ring-1 focus:ring-[var(--brufin-accent-ink)] rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-[var(--brufin-on-dark)] placeholder-slate-400 focus:outline-none transition-colors"
+              />
+            </div>
+            {/* Suggestions */}
+            {suggestion && suggestion.category !== category && <button className="bf-btn mt-2" type="button" onClick={() => setCategory(suggestion.category)}>
+              Use previous category · {suggestion.category}
+            </button>}
+            {suggestion && suggestion.paymentMode !== paymentMode && <button type="button" className="bf-btn" onClick={() => setPaymentMode(suggestion.paymentMode)}>Use {label(suggestion.paymentMode)}</button>}
+            <datalist id="recent-descriptions">{recentDescriptions.map(desc=><option value={desc} key={desc}/>)}</datalist>
+          </div>
+
           <details className="bf-choice">
             <summary><span>Date & notes</span><b>{date===getTodayDateString()?'Today':date}{remarks?' · 1 note':''}</b></summary>
           {/* Date Picker */}
@@ -641,10 +701,10 @@ export const QuickAddModal: React.FC<Props> = ({
           </details>
           </div>
           {/* Action Buttons */}
-          <div style={{paddingBottom: "calc(1.25rem + var(--app-safe-bottom, 0px))"}} className="px-5 pt-4 flex items-center justify-between gap-3 border-t border-[var(--brufin-line)] dark:border-[var(--brufin-line)]">
+          <div style={{paddingBottom: "calc(1.25rem + var(--app-safe-bottom, 0px))"}} className="px-3 pt-2 flex flex-wrap shrink-0 items-center justify-between gap-1 border-t border-[var(--brufin-line)] dark:border-[var(--brufin-line)]">
             <button
               type="button"
-              onClick={editing ? onClose : handleClear}
+              disabled={saving} onClick={editing ? onClose : handleClear}
               className="min-h-11 px-4 py-2.5 rounded-xl border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] hover:bg-slate-100 dark:hover:bg-[var(--brufin-hover-dark)] text-slate-600 dark:text-slate-400 text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -657,8 +717,9 @@ export const QuickAddModal: React.FC<Props> = ({
               className="min-h-11 flex-1 py-2.5 rounded-xl bg-[var(--brufin-accent-bg)] hover:bg-[var(--brufin-accent-bg-hover)] text-white text-xs font-bold shadow-md transition-all flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
             >
               <Check className="w-4 h-4 stroke-[2.5]" />
-              <span>{saving ? 'Saving…' : editing ? 'Update Entry' : 'Save now'}</span>
+              <span>{saving ? 'Saving…' : editing ? 'Update entry' : copying ? 'Save copy' : 'Save ' + (value > 0 ? formatINR(value, !Number.isInteger(value)) + ' ' : '') + type.toLowerCase()}</span>
             </button>
+            {!initialData && type === 'Expense' && <button id="another" type="submit" className="w-full text-sm font-semibold" disabled={saving}>Save &amp; add another</button>}
           </div>
         </form>
       </div>

@@ -34,6 +34,7 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const dialogRef = useModalDialog<HTMLDivElement>(true, () => { if (!busy) onClose(); });
+  const [due, changeDue] = useState(String(editingCard?.dueDay ?? ''));
   const [formBank, setFormBank] = useState(editingCard?.bank ?? '');
   const [formShortName, setFormShortName] = useState(editingCard?.shortName ?? '');
   const [formLast4, setFormLast4] = useState(editingCard?.last4 ?? '');
@@ -73,7 +74,7 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
               bank: bankClean,
               last4: last4Clean,
               limit: limitNum,
-              statementDay: stmtDayNum,
+              statementDay: stmtDayNum, dueDay: due ? Number(due) : undefined,
               cardTone,
             }
           : c
@@ -87,7 +88,7 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
         bank: bankClean,
         last4: last4Clean,
         limit: limitNum,
-        statementDay: stmtDayNum,
+        statementDay: stmtDayNum, dueDay: due ? Number(due) : undefined,
         cardTone,
       };
       const updated = [...creditCards, newCard];
@@ -113,7 +114,7 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
               Find this card under Payment & cards → Credit cards when adding an expense.
             </p>
           </div>
-          <button aria-label="Close card editor" onClick={onClose} className="text-slate-400 hover:text-slate-700 dark:hover:text-[var(--brufin-on-dark)]">
+          <button aria-label="Close card editor" disabled={busy} onClick={onClose} className="text-slate-400 hover:text-slate-700 dark:hover:text-[var(--brufin-on-dark)]">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -146,6 +147,10 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
             />
           </div>
 
+          <label className="block text-sm">Payment due day (optional)
+            <input type="number" inputMode="numeric" min="1" max="31" placeholder="1–31" value={due}
+              onChange={e => changeDue(e.target.value)} className="bf-input w-full"/>
+          </label>
           <div className="grid grid-cols-2 items-end gap-2">
             <div>
               <label htmlFor="formLimit" className="block text-xs font-bold text-slate-500 dark:text-[var(--brufin-muted-on-dark)] uppercase tracking-wider mb-1">
@@ -220,7 +225,7 @@ export function CardEditor({ plans, creditCards, onUpdateCreditCards, editingCar
             <div className="flex gap-2 ml-auto">
               <button
                 type="button"
-                onClick={onClose}
+                disabled={busy} onClick={onClose}
                 className="px-4 py-2 rounded-xl text-slate-500 dark:text-[var(--brufin-muted-on-dark)] text-xs font-medium"
               >
                 Cancel
