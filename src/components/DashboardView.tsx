@@ -1,3 +1,4 @@
+import { preferences } from '../utils/preferences';
 import { Privacy } from './Privacy';
 /**
  * Aggregates monthly income, expenses, balances, and portfolio figures into the overview dashboard.
@@ -19,6 +20,8 @@ import { ExpenseDistributionCard } from './ExpenseDistributionCard';
 
 import { MonthReview } from './WorkspaceTools';
 interface Props {
+  add: () => void;
+  viewMonth: (month: string) => void;
   onEditTransaction: (row:Transaction)=>void;
   transactions: Transaction[];
   monthlyTarget: number;
@@ -34,7 +37,7 @@ interface Props {
 }
 
 const DashboardViewComponent: React.FC<Props> = ({
-  transactions,
+  transactions, add, viewMonth,
   monthlyTarget,
   creditCards,
   monthlyBalances = [],
@@ -67,9 +70,13 @@ const DashboardViewComponent: React.FC<Props> = ({
     return { totalExpense: expense, ccSpending: cardSpend };
   }, [transactions, activeMonthKey]);
 
+  const [year, month] = activeMonthKey.split('-').map(Number);
+  const previous = getCurrentMonthKey(new Date(year, month - 2, 1));
+  const prior = useMemo(() => transactions.filter(t => t.type === 'Expense' && t.date.startsWith(previous)), [transactions, previous]);
+  const current = activeMonthKey === getCurrentMonthKey();
   const remainingBudget = monthlyTarget - totalExpense;
-  const isBudgetOvershot = remainingBudget < 0;
-  const spentPercent = Math.round((totalExpense / (monthlyTarget || 1)) * 100);
+  const isBudgetOvershot = monthlyTarget > 0 && remainingBudget < 0;
+  const spentPercent = monthlyTarget > 0 ? Math.round(totalExpense / monthlyTarget * 100) : 0;
 
   // Unified Bank & Cash Balance for active month (single total balance)
   const unifiedBal = useMemo(() => {
@@ -80,8 +87,8 @@ const DashboardViewComponent: React.FC<Props> = ({
   const currentLiquidDisplay = unifiedBal.current;
 
   return (
-    <div className="dashboard-container space-y-4 animate-fadeIn">
-      <div className="dashboard-summary-grid grid grid-cols-1 items-start gap-4">
+    <div className="dashboard-container space-y-3 animate-fadeIn">
+      <div className="dashboard-summary-grid grid grid-cols-1 items-start gap-3">
       {/* 2. Budget Health Card with Direct Link to Expenses Page */}
       <div data-tour="budget-card" className={`p-4 sm:p-5 rounded-3xl border transition-all shadow-sm dark:shadow-xl ${
         isBudgetOvershot
@@ -97,7 +104,7 @@ const DashboardViewComponent: React.FC<Props> = ({
               ? 'bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/40'
               : 'bg-[var(--brufin-positive-soft)] dark:bg-[var(--brufin-accent-active)]/15 text-[var(--brufin-positive-ink)] dark:text-[var(--brufin-positive-ink)] border-[var(--brufin-positive-border)] dark:border-[var(--brufin-accent-border)]/30'
           }`}>
-            {isBudgetOvershot ? (
+            {!monthlyTarget ? 'No budget' : isBudgetOvershot ? (
               <>
                 <AlertCircle className="w-3 h-3" />
                 <span>Overshot</span>
@@ -116,28 +123,37 @@ const DashboardViewComponent: React.FC<Props> = ({
           <h2 className={`text-2xl sm:text-3xl font-black tracking-tight ${
             isBudgetOvershot ? 'text-rose-700 dark:text-rose-400' : 'text-[var(--brufin-positive-ink)] dark:text-[var(--brufin-positive-ink)]'
           }`}>
-            {totalExpense === 0
-              ? 'No spending yet'
+            {!monthlyTarget ? formatINR(totalExpense) + ' spent'
+              : totalExpense === 0 ? formatINR(monthlyTarget) + ' available'
               : isBudgetOvershot
                 ? `Overshot by ${formatINR(Math.abs(remainingBudget))}`
                 : `Budget remaining ${formatINR(remainingBudget)}`}
           </h2>
         </div>
 
+        {current && monthlyTarget > 0 && <p className="mb-3 text-sm">
+          {formatINR(Math.max(0,remainingBudget) / (greeting.daysLeft + 1),true)} per day including today
+        </p>}
+        {prior.length > 0 && <button className="bf-btn mb-2" onClick={() => viewMonth(previous)}>
+          {formatMonthYear(previous)} · {formatINR(prior.reduce((sum,t) => sum + t.amount,0))} spent ↗
+        </button>}
+        {totalExpense === 0 && (transactions.some(t => t.type === 'Expense')
+          ? <button className="bf-btn" onClick={() => viewMonth('All')}>No matches · View all expenses</button>
+          : <button className="bf-btn bf-main" onClick={add}>Add first expense</button>)}
         {/* Progress Bar */}
-        <div className="space-y-1.5 mb-1">
-          <div className="flex justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+        <div className="mt-2">
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
             <button
               type="button"
               onClick={onNavigateToTransactions}
-              className="-my-2.5 inline-flex min-h-11 items-center gap-1 underline decoration-slate-400/50 underline-offset-2 transition-colors hover:text-slate-900 dark:hover:text-white"
+              className="rounded-xl inline-flex min-h-11 items-center gap-1 text-[var(--brufin-accent-ink)] transition-colors hover:text-slate-900 dark:hover:text-white"
             >
               <span>{formatINR(totalExpense)} spent of {formatINR(monthlyTarget)}</span>
               <ArrowRight className="w-3 h-3 inline" />
             </button>
             <span>{spentPercent}%</span>
           </div>
-          <div className="w-full h-2 bg-slate-100 dark:bg-[var(--brufin-surface-alt)] rounded-full overflow-hidden p-0.5 border border-[var(--brufin-line)] dark:border-[var(--brufin-line)]">
+          <div className="w-full h-2 bg-slate-100 dark:bg-[var(--brufin-surface-alt)] rounded-full overflow-hidden">
             <div
               className={`h-full rounded-full transition-all duration-500 ${
                 spentPercent > 100
@@ -177,18 +193,20 @@ const DashboardViewComponent: React.FC<Props> = ({
       </section>
       </div>
 
-      <ExpenseDistributionCard onEditTransaction={onEditTransaction}
+      {preferences.getItem('bf.distribution') !== 'false' && <ExpenseDistributionCard onEditTransaction={onEditTransaction}
         key={selectedMonth}
         transactions={transactions}
         selectedMonth={selectedMonth}
         onNavigateToExpenses={onNavigateToTransactions}
-      />
+      />}
 
       {/* 7. Quick Portfolio Teasers (Cards & Loans) */}
       <div className="dashboard-portfolio-grid grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* Credit Card Quick Teaser */}
         <div
-          onClick={onNavigateToCards}
+          role="button" tabIndex={0}
+            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNavigateToCards(); } }}
+            onClick={onNavigateToCards}
           className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer transition-all flex items-center justify-between shadow-sm"
         >
           <div className="flex items-center space-x-3">
@@ -209,6 +227,8 @@ const DashboardViewComponent: React.FC<Props> = ({
         {/* Loans & Liabilities Teaser */}
         {onNavigateToLoans && (
           <div
+            role="button" tabIndex={0}
+            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNavigateToLoans(); } }}
             onClick={onNavigateToLoans}
             className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer transition-all flex items-center justify-between shadow-sm"
           >

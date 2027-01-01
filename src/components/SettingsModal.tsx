@@ -2,6 +2,7 @@
  * Edits categories, payment methods, recurring payments, appearance, and storage preferences; delegates persistence to supplied callbacks.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import { decide } from './decision';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -36,6 +37,8 @@ import { CategoryIcon } from './CategoryIcon';
 import { DataGuide } from './Privacy';
 import { browserDemoOnly } from '../utils/installMode';
 import { useModalDialog } from '../hooks/useModalDialog';
+import { preferences } from '../utils/preferences';
+import { Capacitor } from '@capacitor/core';
 import { BackupPanel } from './Backups';
 import type { Backups } from '../hooks/useBackups';
 import { UpdateSettings } from './WebUpdates';
@@ -54,6 +57,8 @@ interface Props extends CardActions {
   onToggleShowTourOnNextLaunch?: (enabled: boolean) => void;
   monthlyTarget: number;
   onUpdateTarget: (target: number) => Promise<boolean>;
+  editingBill: boolean;
+  openBill: (bill?: RecurringPayment) => void;
   recurringPayments: RecurringPayment[];
   onUpdateRecurring: (payments: RecurringPayment[]) => Promise<boolean>;
   paymentMethods: PaymentMethodItem[];
@@ -91,13 +96,13 @@ const METHOD_ICON_OPTIONS = [
 
 type SettingsSection = 'general' | 'budget' | 'payment' | 'cards' | 'data';
 
-const SECTION_TABS: { id: SettingsSection; label: string }[] = [
-  { id: 'general', label: 'General' },
-  { id: 'cards', label: 'Credit cards' },
-  { id: 'budget', label: 'Budget & categories' },
-  { id: 'payment', label: 'Payment & bills' },
-  ...(browserDemoOnly ? [] : [{ id: 'data' as const, label: 'Data' }]),
-];
+const pages = [
+  { id: 'payment', label: 'Payments & bills', icon: Landmark, detail: 'Payment methods, UPI, cash and recurring bills' },
+  { id: 'cards', label: 'Credit cards', icon: CreditCard, detail: 'Limits, statements, due dates and archive' },
+  { id: 'budget', label: 'Budget & categories', icon: Tag, detail: 'Monthly target, expenses and income' },
+  { id: 'general', label: 'General', icon: Palette, detail: 'Appearance, privacy, dashboard and tour' },
+  { id: 'data', label: 'Data & backups', icon: Database, detail: 'Export, import, recovery and reset' },
+] as const;
 
 export const SettingsModal: React.FC<Props> = ({
   plans, creditCards, onUpdateCreditCards,
@@ -111,7 +116,7 @@ export const SettingsModal: React.FC<Props> = ({
   onToggleShowTourOnNextLaunch,
   monthlyTarget,
   onUpdateTarget,
-  recurringPayments,
+  recurringPayments, editingBill, openBill,
   onUpdateRecurring,
   paymentMethods,
   onUpdatePaymentMethods,
@@ -136,7 +141,16 @@ export const SettingsModal: React.FC<Props> = ({
   theme,
   onThemeChange,
 }) => {
-  const [activeSection, setActiveSection] = useState<SettingsSection>('general');
+  const [activeSection, setActiveSection] = useState<SettingsSection | null>(
+    initialAnchor === 'setup-payment' ? 'payment' : initialAnchor ? 'general' : null);
+  const [query, search] = useState('');
+  const results = pages.filter(page => !(browserDemoOnly && page.id === 'data') &&
+    (page.label + ' ' + page.detail + (page.id === 'general' ? ' theme scale vibrate haptics' : page.id === 'payment' ? ' bank accounts subscriptions instalments schedules wallets' : '')).toLowerCase().includes(query.trim().toLowerCase()));
+  const goBack = () => {
+    if (!activeSection || initialAnchor === 'setup-payment') return onClose();
+    setActiveSection(null);
+    requestAnimationFrame(() => document.getElementById('settings-tab-' + activeSection)?.focus());
+  };
   const [targetInput, setTargetInput] = useState(monthlyTarget.toString());
   useEffect(() => {
     if (isOpen) setTargetInput(monthlyTarget.toString());
@@ -147,21 +161,7 @@ export const SettingsModal: React.FC<Props> = ({
   const pendingScrollRef = useRef<string | null>(null);
   const [undoScale, setUndoScale] = useState<number | null>(null);
   const [editor, setEditor] = useState<CardActions['creditCards'][number] | 'new' | null>(null);
-  const dialogRef = useModalDialog<HTMLDivElement>(isOpen && !editor, onClose);
-
-  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const currentIndex = SECTION_TABS.findIndex((tab) => tab.id === activeSection);
-    const nextIndex = event.key === 'Home'
-      ? 0
-      : event.key === 'End'
-        ? SECTION_TABS.length - 1
-        : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + SECTION_TABS.length) % SECTION_TABS.length;
-    const nextTab = SECTION_TABS[nextIndex];
-    goToSection(nextTab.id);
-    requestAnimationFrame(() => document.getElementById(`settings-tab-${nextTab.id}`)?.focus());
-  };
+  const dialogRef = useModalDialog<HTMLDivElement>(isOpen && !editor && !editingBill, goBack);
 
   // Drop transient UI state when the modal closes so Undo never points at a stale size later.
   useEffect(() => {
@@ -178,7 +178,7 @@ export const SettingsModal: React.FC<Props> = ({
     }
   };
 
-  // Switch tabs from the shortcut cards and scroll the requested section into view after it renders.
+  // Switch pages from the shortcut cards and scroll the requested section into view after it renders.
   const goToSection = (section: SettingsSection, anchorId?: string) => {
     if (section === activeSection) {
       scrollToAnchor(anchorId);
@@ -193,7 +193,10 @@ export const SettingsModal: React.FC<Props> = ({
     const target = pendingScrollRef.current;
     if (target === null) return;
     pendingScrollRef.current = null;
-    const frame = requestAnimationFrame(() => scrollToAnchor(target || undefined));
+    const frame = requestAnimationFrame(() => {
+      contentRef.current?.focus({preventScroll:true});
+      scrollToAnchor(target || undefined);
+    });
     return () => cancelAnimationFrame(frame);
   }, [activeSection, isOpen]);
 
@@ -216,12 +219,6 @@ export const SettingsModal: React.FC<Props> = ({
     setUndoScale(null);
     onUpdateAppScale?.(1.0);
   };
-
-  // New recurring payment form state
-  const [showAddRecurring, setShowAddRecurring] = useState(false);
-  const [recName, setRecName] = useState('');
-  const [recAmount, setRecAmount] = useState('');
-  const [recValidity, setRecValidity] = useState('');
 
   // Payment method form state
   const [showAddPaymentMethod, setShowAddPaymentMethod] = useState(false);
@@ -269,31 +266,9 @@ export const SettingsModal: React.FC<Props> = ({
     }
   };
 
-  const handleAddRecurring = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const num = parseFloat(recAmount);
-    if (!recName.trim() || isNaN(num) || num <= 0) return;
-
-    const newRec: RecurringPayment = {
-      id: `rec_${Date.now()}`,
-      name: recName.trim(),
-      category: 'Subscriptions',
-      amount: num,
-      validTill: recValidity.trim() || 'Active',
-      frequency: 'Monthly',
-      paymentMode: 'UPI',
-    };
-
-    if (!(await onUpdateRecurring([...recurringPayments, newRec]))) return;
-    setRecName('');
-    setRecAmount('');
-    setRecValidity('');
-    setShowAddRecurring(false);
-  };
-
-  const handleDeleteRecurring = (id: string) => {
-    if (!confirm('Remove this recurring bill? Existing transactions will stay in your records.')) return;
-    onUpdateRecurring(recurringPayments.filter((r) => r.id !== id));
+  const handleDeleteRecurring = async (bill: RecurringPayment) => {
+    if (await decide('Remove ' + bill.name + '? Posted expenses will stay in your history.', 'Remove bill'))
+      await onUpdateRecurring(recurringPayments.filter(r => r.id !== bill.id));
   };
 
   const handleAddPaymentMethod = async (e: React.FormEvent) => {
@@ -346,13 +321,13 @@ export const SettingsModal: React.FC<Props> = ({
     e.target.value = '';
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || editingBill) return null;
   if (editor) return <CardEditor plans={plans} creditCards={creditCards}
     onUpdateCreditCards={onUpdateCreditCards} editingCard={editor === 'new' ? undefined : editor}
     onClose={() => setEditor(null)} />;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 p-4 flex items-center justify-center animate-fadeIn" onClick={onClose}>
+    <div className="bf-settings fixed inset-0 z-50 overflow-y-auto bg-black/75 p-4 flex items-center justify-center animate-fadeIn" onClick={onClose}>
       <div
         ref={dialogRef}
         role="dialog"
@@ -363,10 +338,12 @@ export const SettingsModal: React.FC<Props> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface)]">
+        <div className="shrink-0 px-3 sm:px-4 py-2 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface)]">
           <div className="flex items-center space-x-2">
-            <Database className="w-5 h-5 text-[var(--brufin-accent-ink)]" />
-            <h2 id="settings-dialog-title" className="text-base font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] tracking-tight">Settings & Preferences</h2>
+            {activeSection && initialAnchor !== 'setup-payment' && <button type="button" aria-label="Back to settings" className="grid w-11 place-items-center" onClick={goBack}>
+              <ChevronRight className="rotate-180" size={20}/>
+            </button>}
+            <h2 id="settings-dialog-title" className="text-lg font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] tracking-tight">{pages.find(page => page.id === activeSection)?.label ?? 'Settings'}</h2>
           </div>
           <button
             type="button"
@@ -378,54 +355,38 @@ export const SettingsModal: React.FC<Props> = ({
           </button>
         </div>
 
-        {/* Section Tabs */}
-        <div className="px-5 pt-3 pb-3 border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)]">
-          <div
-            role="tablist"
-            aria-label="Settings sections"
-            onKeyDown={handleTabKeyDown}
-            className="grid grid-cols-2 gap-1 rounded-2xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] p-1.5 "
-          >
-            {SECTION_TABS.map((tab) => (
-              <button
-                key={tab.id}
-                id={`settings-tab-${tab.id}`}
-                type="button"
-                role="tab"
-                aria-selected={activeSection === tab.id}
-                aria-controls={`settings-panel-${tab.id}`}
-                tabIndex={activeSection === tab.id ? 0 : -1}
-                onClick={() => goToSection(tab.id)}
-                className={`${tab.id === 'data' ? 'col-span-2' : ''} inline-flex min-h-10 items-center justify-center rounded-xl border px-1 py-1 text-xs font-semibold transition-colors cursor-pointer sm:min-h-10 sm:py-1.5 ${
-                  activeSection === tab.id
-                    ? 'brufin-selected font-bold'
-                    : 'border-transparent text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-[var(--brufin-hover-dark)]'
-                }`}
-              >
-                {tab.label}
-                {tab.id === 'cards' && (
-                  <span className="ml-1 inline-flex shrink-0 items-center rounded-full bg-[var(--brufin-accent-bg)] px-1.5 py-0.5 text-xs text-white">
-                    {creditCards.length || <Plus size={13} aria-label="Add your first card" />}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Content */}
-        <div
-          ref={contentRef}
-          id={`settings-panel-${activeSection}`}
-          role="tabpanel"
-          aria-labelledby={`settings-tab-${activeSection}`}
-          tabIndex={-1}
-          className="flex-1 overflow-y-auto p-5 space-y-6 outline-none"
-        >
+        <div ref={contentRef} tabIndex={-1} className="bf-settings-body min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-3 outline-none">
+          {!activeSection && <>
+            <input type="search" className="bf-input w-full" aria-label="Search settings" placeholder="Search settings" value={query} onChange={e => search(e.target.value)}/>
+            <nav aria-label="Settings pages" className="bf-pages">
+              {results.map(({id, label, detail, icon: Icon}) => (
+                <button key={id} id={'settings-tab-' + id} onClick={() => goToSection(id)}>
+                  <span className="bf-page-icon"><Icon size={19}/></span>
+                  <span className="min-w-0 flex-1"><strong>{label}</strong><small>{detail}</small></span>
+                  {id === 'cards' && <b>{creditCards.length}</b>}
+                  <ChevronRight size={16} aria-hidden="true"/>
+                </button>
+              ))}
+              {!results.length && <p role="status" className="p-4 text-sm">No matching settings</p>}
+            </nav>
+          </>}
           {activeSection === 'general' && (
             <>
+              <section className="bf-panel">
+                <h3>Dashboard and privacy</h3>
+                {[
+                  ['distribution','Spending breakdown',true],
+                  ['private','Hide amounts at launch',false],
+                  ['background','Hide amounts when leaving BruFin',false],
+                  ...(Capacitor.getPlatform() === 'android' && navigator.vibrate ? [['vibrate','Vibrate after saving an entry',false] as const] : [])
+                ].map(([key,label,enabled]) => <label key={String(key)} className="bf-check-row">
+                  <input type="checkbox" className="size-5" defaultChecked={(preferences.getItem('bf.'+key) ?? String(enabled)) === 'true'}
+                    onChange={e => preferences.setItem('bf.'+key,String(e.target.checked))}/>{label}
+                </label>)}
+                <p className="text-sm">Masking hides formatted amounts only. Use your device lock to restrict access.</p>
+              </section>
               {/* Appearance */}
-              <div className="p-4 rounded-2xl bg-[var(--brufin-surface)] border border-[var(--brufin-line)] space-y-3 shadow-xs">
+              <div className="p-3 sm:p-4 rounded-2xl bg-[var(--brufin-surface)] border border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <div className="flex items-center gap-2">
                   {theme === 'dark' ? <Moon className="w-4 h-4 text-[var(--brufin-accent-ink)]" /> : <Sun className="w-4 h-4 text-[var(--brufin-accent-ink)]" />}
                   <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">Appearance</h3>
@@ -453,7 +414,7 @@ export const SettingsModal: React.FC<Props> = ({
               {!browserDemoOnly && !isDemoMode && <BackupPanel backups={backups} />}
 
               {/* Customization shortcuts */}
-              <div id="settings-customize" className="scroll-mt-4 p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+              <div id="settings-customize" className="scroll-mt-4 p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
                   <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">Make BruFin yours</h3>
@@ -533,7 +494,7 @@ export const SettingsModal: React.FC<Props> = ({
 
               {/* Guided Tour Replay */}
               {onStartTour && (
-                <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+                <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-2xl bg-[var(--brufin-accent-bg)] text-white shadow-sm">
@@ -586,7 +547,7 @@ export const SettingsModal: React.FC<Props> = ({
               )}
 
               {/* Color Palette */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+              <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <div className="flex items-center gap-2">
                   <Palette className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
                   <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">Color palette</h3>
@@ -608,7 +569,7 @@ export const SettingsModal: React.FC<Props> = ({
               </div>
 
               {/* Display & Text Size Scaling */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3.5 shadow-xs">
+              <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3.5 shadow-xs">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center space-x-2">
                     <Type className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
@@ -681,7 +642,7 @@ export const SettingsModal: React.FC<Props> = ({
               </div>
 
               {/* Monthly Balance Check-in Prompts Toggle */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between gap-3 shadow-xs">
+              <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between gap-3 shadow-xs">
                 <div className="space-y-0.5">
                   <div className="flex items-center space-x-2">
                     <Landmark className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
@@ -696,6 +657,7 @@ export const SettingsModal: React.FC<Props> = ({
                 {onToggleBalancePrompts && (
                   <button
                     type="button"
+                    role="switch" aria-checked={balancePromptsEnabled}
                     onClick={() => onToggleBalancePrompts(!balancePromptsEnabled)}
                     className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] ${
                       balancePromptsEnabled ? 'bg-[var(--brufin-accent-bg)]' : 'bg-slate-300 dark:bg-[var(--brufin-line)]'
@@ -712,7 +674,7 @@ export const SettingsModal: React.FC<Props> = ({
               </div>
 
               {/* Storage & RAM Live Monitor Toggle */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+              <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <div className="flex items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <div className="flex items-center space-x-2">
@@ -728,6 +690,7 @@ export const SettingsModal: React.FC<Props> = ({
                   {onToggleDiagnostics && (
                     <button
                       type="button"
+                      role="switch" aria-checked={diagnosticsEnabled}
                       onClick={() => onToggleDiagnostics(!diagnosticsEnabled)}
                       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] ${
                         diagnosticsEnabled ? 'bg-[var(--brufin-accent-bg)]' : 'bg-slate-300 dark:bg-[var(--brufin-line)]'
@@ -763,7 +726,7 @@ export const SettingsModal: React.FC<Props> = ({
           {activeSection === 'budget' && (
             <>
               {/* Monthly Expense Target */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+              <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">
                   Monthly Budget Target
                 </h3>
@@ -793,7 +756,7 @@ export const SettingsModal: React.FC<Props> = ({
               </div>
 
               {/* Manage transaction categories */}
-              <div id="settings-categories" className="scroll-mt-4 p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+              <div id="settings-categories" className="scroll-mt-4 p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <Tag className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
@@ -874,10 +837,10 @@ export const SettingsModal: React.FC<Props> = ({
                   Cards you save here become selectable in <strong>Add expense → Payment &amp; cards</strong>. Choosing one records the expense against that card.
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Remove a card to take it out of future expense options. Past expenses remain in your history.
+                  Archive to keep cycle reports and hide the card from new expenses. Removing keeps expense labels but ends card reporting.
                 </p>
               </div>
-              <button type="button" className="bf-btn flex min-h-11 w-full items-center justify-center gap-2"
+              <button type="button" className="bf-btn bf-main flex min-h-11 w-full items-center justify-center gap-2"
                 onClick={() => setEditor('new')}>
                 <Plus size={16} /> Add credit card
               </button>
@@ -889,12 +852,14 @@ export const SettingsModal: React.FC<Props> = ({
                 </div>
               ) : <ul className="divide-y divide-[var(--brufin-line)]">
                 {creditCards.map(card => (
-                  <li key={card.id} className="flex min-h-14 items-center gap-3 py-2">
+                  <li key={card.id} className="flex flex-wrap min-h-14 items-center gap-2 py-2">
                     <CreditCard size={19} className="shrink-0 text-[var(--brufin-accent-ink)]" />
                     <div className="min-w-0 flex-1 break-words">
                       <strong className="block text-sm">{card.shortName}</strong>
                       <span className="text-xs text-slate-500 dark:text-slate-400">{card.bank} · •••• {card.last4}</span>
                     </div>
+                    <button type="button" className="text-sm" onClick={() => void onUpdateCreditCards(creditCards.map(c =>
+                      c.id === card.id ? {...c, archived: !card.archived} : c))}>{card.archived ? 'Unarchive' : 'Archive'}</button>
                     <button type="button" onClick={() => setEditor(card)}
                       aria-label={`Edit ${card.shortName}`} className="min-h-11 rounded-lg px-2 text-xs font-semibold text-[var(--brufin-accent-ink)] hover:bg-[var(--brufin-surface-alt)]">
                       Edit
@@ -913,17 +878,9 @@ export const SettingsModal: React.FC<Props> = ({
 
           {activeSection === 'payment' && (
             <>
-              {/* Manage Pre-Existing Payment Methods */}
-              <div id="settings-payment-methods" className="scroll-mt-4 p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">
-                      Payment Methods
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      UPI, cash, Sodexo, or any channel you use. <button type="button" className="font-semibold underline" onClick={() => goToSection('cards')}>Manage credit cards</button>
-                    </p>
-                  </div>
+              <div id="settings-payment-methods" className="scroll-mt-4 p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-base font-bold">Payment methods</h3>
                   <button
                     onClick={() => setShowAddPaymentMethod(!showAddPaymentMethod)}
                     className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
@@ -958,7 +915,7 @@ export const SettingsModal: React.FC<Props> = ({
                       <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                         Icon Type
                       </label>
-                      <div className="grid grid-cols-3 gap-1.5">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         {METHOD_ICON_OPTIONS.map((opt) => (
                           <button
                             key={opt.label}
@@ -990,7 +947,7 @@ export const SettingsModal: React.FC<Props> = ({
                 )}
 
                 {/* List of active payment methods */}
-                <div className="space-y-1.5 pt-1">
+                <div className="divide-y divide-[var(--brufin-line)]">
                   {paymentMethods.length === 0 && (
                     <p className="rounded-xl border border-dashed border-[var(--brufin-line)] p-3 text-center text-xs text-slate-500 dark:border-[var(--brufin-line)] dark:text-slate-400">
                       No payment methods yet. Use <strong>Add method</strong> above to create your first one.
@@ -999,10 +956,10 @@ export const SettingsModal: React.FC<Props> = ({
                   {paymentMethods.map((pm) => (
                     <div
                       key={pm.id}
-                      className="p-2.5 rounded-xl bg-white dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] flex items-center justify-between transition-colors"
+                      className="flex items-center justify-between gap-2 py-1"
                     >
-                      <div className="flex items-center space-x-2.5">
-                        <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-[var(--brufin-surface-alt)] text-slate-600 dark:text-slate-300 flex items-center justify-center">
+                      <div className="flex min-w-0 items-center gap-3 [overflow-wrap:anywhere]">
+                        <div className="shrink-0 w-7 h-7 rounded-lg bg-slate-100 dark:bg-[var(--brufin-surface-alt)] text-slate-600 dark:text-slate-300 flex items-center justify-center">
                           <CategoryIcon name={pm.icon || 'CreditCard'} className="w-4 h-4" />
                         </div>
                         <div>
@@ -1017,7 +974,7 @@ export const SettingsModal: React.FC<Props> = ({
 
                       <button
                         onClick={() => handleDeletePaymentMethod(pm.id, pm.name)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                        className="grid w-11 shrink-0 place-items-center rounded-lg text-slate-400 hover:text-rose-500"
                         title={`Remove ${pm.name}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1026,111 +983,43 @@ export const SettingsModal: React.FC<Props> = ({
                   ))}
                 </div>
 
-                <div className="flex justify-end pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-x-2">
+                  <button className="font-semibold text-[var(--brufin-accent-ink)]" onClick={() => goToSection('cards')}>Manage credit cards</button>
                   <button
                     type="button"
                     onClick={handleResetDefaultPaymentMethods}
                     className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1 transition-colors"
                   >
                     <RotateCcw className="w-3 h-3" />
-                    <span>Reset Default Methods</span>
+                    <span>Reset defaults</span>
                   </button>
                 </div>
               </div>
 
-              {/* Manage Recurring Payments */}
-              <div id="settings-recurring" className="scroll-mt-4 p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">
-                      Recurring Payments
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Track subscriptions and fixed monthly bills so they appear in Expenses each month.</p>
+              {initialAnchor !== 'setup-payment' && (
+                <section id="settings-recurring" className="bf-panel scroll-mt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="!mb-0">Recurring bills</h3>
+                    <button className="bf-btn bf-main shrink-0" aria-label="Add recurring payment" onClick={() => openBill()}>Add bill</button>
                   </div>
-                  <button
-                    onClick={() => setShowAddRecurring(!showAddRecurring)}
-                    className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                      showAddRecurring
-                        ? 'border border-[var(--brufin-line)] bg-white text-slate-600 hover:bg-slate-50 dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface-alt)] dark:text-slate-300 dark:hover:bg-[var(--brufin-hover-dark)]'
-                        : 'bg-[var(--brufin-accent-bg)] text-white shadow-sm hover:bg-[var(--brufin-accent-bg-hover)]'
-                    }`}
-                  >
-                    {showAddRecurring ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                    <span>{showAddRecurring ? 'Cancel' : 'Add bill'}</span>
-                  </button>
-                </div>
-
-                {showAddRecurring && (
-                  <form onSubmit={handleAddRecurring} className="p-3 rounded-xl bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-2 animate-fadeIn">
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        aria-label="Recurring payment name"
-                        placeholder="Bill name"
-                        value={recName}
-                        onChange={(e) => setRecName(e.target.value)}
-                        className="w-full bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
-                      />
-                      <input
-                        type="number"
-                        aria-label="Recurring amount in rupees"
-                        placeholder="Amount (₹)"
-                        value={recAmount}
-                        onChange={(e) => setRecAmount(e.target.value)}
-                        className="w-full bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <input
-                      type="text"
-                      aria-label="Payment validity"
-                      placeholder="Validity, e.g. ongoing"
-                      value={recValidity}
-                      onChange={(e) => setRecValidity(e.target.value)}
-                      className="w-full bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white"
-                    />
-                    <button
-                      type="submit"
-                      className="min-h-11 w-full py-2 rounded-lg bg-[var(--brufin-accent-bg)] hover:bg-[var(--brufin-accent-bg-hover)] text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
-                    >
-                      Add Recurring Payment
-                    </button>
-                  </form>
-                )}
-
-                <div className="divide-y divide-slate-200/80 dark:divide-[var(--brufin-line)]">
-                  {recurringPayments.length === 0 && (
-                    <p className="rounded-xl border border-dashed border-[var(--brufin-line)] p-3 text-center text-xs text-slate-500 dark:border-[var(--brufin-line)] dark:text-slate-400">
-                      No recurring bills yet. Use <strong>Add bill</strong> above to track a subscription or fixed payment.
-                    </p>
-                  )}
-                  {recurringPayments.map((r) => (
-                    <div key={r.id} className="py-2 flex items-center justify-between text-xs">
-                      <div>
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">{r.name}</span>
-                        <span className="text-xs text-slate-500 block">{r.validTill}</span>
+                  {recurringPayments.map(r => (
+                    <article key={r.id} className="mt-2 flex items-center gap-1 border-t border-[var(--brufin-line)] pt-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap gap-x-2 font-bold"><span>{r.name}</span><span>{formatINR(r.amount)}</span></div>
+                        <p>{r.dueDay ? 'Due day ' + r.dueDay : 'Due day unset'} · {r.paymentMode.replace('Credit Card - ', '')}{r.validTill && ' · Until ' + r.validTill}</p>
                       </div>
-                      <div className="flex items-center space-x-2">
-                        <span className="font-bold text-slate-900 dark:text-white">{formatINR(r.amount)}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteRecurring(r.id)}
-                          aria-label={`Remove ${r.name} recurring bill`}
-                          className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-950/30 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
+                      <button className="min-w-11 font-semibold text-[var(--brufin-accent-ink)]" aria-label={'Edit ' + r.name} onClick={() => openBill(r)}>Edit</button>
+                      <button className="grid w-11 shrink-0 place-items-center rounded-lg text-rose-700 dark:text-rose-300" aria-label={'Remove ' + r.name} onClick={() => handleDeleteRecurring(r)}><Trash2 size={16}/></button>
+                    </article>
                   ))}
-                </div>
-              </div>
+                </section>
+              )}
             </>
           )}
-
           {!browserDemoOnly && activeSection === 'data' && (
             <>
               {/* Demo Mode & Database State */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
+              <div className="p-3 sm:p-4 rounded-2xl bg-white dark:bg-[var(--brufin-canvas)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] space-y-3 shadow-xs">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">
@@ -1213,7 +1102,7 @@ export const SettingsModal: React.FC<Props> = ({
               </div>
 
               {/* Delete Data */}
-              <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-500/20 space-y-2">
+              <div className="p-3 sm:p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-500/20 space-y-2">
                 <h3 className="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
                   <Trash2 className="w-4 h-4" />
                   <span>Delete All Personal Data</span>

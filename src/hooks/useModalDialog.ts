@@ -53,6 +53,7 @@ export function useModalDialog<T extends HTMLElement>(
     });
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
       if (event.key === 'Escape' && closeOnEscapeRef.current) {
         event.preventDefault();
         onCloseRef.current();

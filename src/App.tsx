@@ -1,6 +1,11 @@
 /**
  * Application coordinator: owns finance state, navigation, imports, and persistence callbacks. Screens receive data and actions through props; storage stays in the utility layer.
  */
+import { createPortal } from 'react-dom';
+import { Setup, setupStep } from './components/Setup';
+import { preferences } from './utils/preferences';
+import { decide } from './components/decision';
+import { setUserOnboarded } from './utils/storage';
 import { Range, type Period } from './components/Range';
 import { WorkspaceTools } from './components/WorkspaceTools';
 import { Privacy } from './components/Privacy';
@@ -89,7 +94,14 @@ export const App: React.FC = () => {
     return [data.transactions, data.investments, data.loans, data.creditCards, data.recurringPayments,
       data.bankAccounts, data.monthlyBalances, data.plans].some(items => items.length > 0);
   });
-  const update = useWebUpdate(hasOnboarded);
+  const [step, setStep] = useState<ReturnType<typeof setupStep>>(() => hasOnboarded && !browserDemoOnly && !isDemoModeActive() ? setupStep() : '');
+  const [firstSession] = useState(!hasOnboarded || !!step);
+  function move(next: ReturnType<typeof setupStep>) {
+    try { preferences.setItem('bf.setup', next); }
+    catch { showToast('Setup progress could not be remembered on this device.'); }
+    setStep(next);
+  }
+  const update = useWebUpdate(hasOnboarded && !step);
   const [isDemoMode, setIsDemoMode] = useState<boolean>(() => (browserDemoOnly ? true : isDemoModeActive()));
   const backups = useBackups(hasOnboarded && !isDemoMode);
   const [isTourOpen, setIsTourOpen] = useState(false);
@@ -133,15 +145,35 @@ export const App: React.FC = () => {
   } = useFinanceData(showToast);
 
   const [period, setPeriod] = useState<Period | null>(null);
-  const [hidden, mask] = useState(false);
+  const [hidden, mask] = useState(() => {
+    const initial = preferences.getItem('bf.private') === 'true';
+    document.documentElement.toggleAttribute('data-private', initial);
+    return initial;
+  });
+  React.useLayoutEffect(() => {
+    document.documentElement.toggleAttribute('data-private', hidden);
+  }, [hidden]);
+  useEffect(() => {
+    function conceal() {
+      if (document.hidden && preferences.getItem('bf.background') === 'true') {
+        document.documentElement.toggleAttribute('data-private', true);
+        mask(true);
+      }
+    }
+    document.addEventListener('visibilitychange', conceal);
+    return () => document.removeEventListener('visibilitychange', conceal);
+  }, []);
   function toggleAmounts() {
     document.documentElement.toggleAttribute('data-private', !hidden);
     mask(!hidden);
     dismiss();
   }
-  const [tool, openTool] = useState<'search'|'plan'|''>('');
+  const [tool, openTool] = useState<'search'|''>('');
   const [activeTab, selectTab] = useState<ViewTab>('dashboard');
-  const setActiveTab = useCallback((tab:ViewTab) => {
+  const [investSubTab, setInvestSubTab] = useState<InvestSubTab>('investments');
+  const setActiveTab = useCallback((tab: ViewTab, subTab: InvestSubTab = 'investments') => {
+    if (tab === 'investments') setInvestSubTab(subTab);
+    window.scrollTo(0, 0);
     openTool('');
     selectTab(tab);
   }, []);
@@ -149,13 +181,13 @@ export const App: React.FC = () => {
     openTool(next);
     window.scrollTo(0,0);
   };
-  const [investSubTab, setInvestSubTab] = useState<InvestSubTab>('investments');
+  const [preferredCard, prefer] = useState('');
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsAnchor, setSettingsAnchor] = useState<string | undefined>(undefined);
   const [archivePreview, setArchivePreview] = useState<Transaction[] | null>(null);
-  const [billMonth, setBillMonth] = useState(getCurrentMonthKey());
+  const [editingBill, editBill] = useState<RecurringPayment | null>(null);
   const [isAddRecurringOpen, setIsAddRecurringOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isPhoneFrame, setIsPhoneFrame] = useState(false);
@@ -190,7 +222,7 @@ export const App: React.FC = () => {
 
   // Start the guided tour after a first-run choice (or when re-enabled in Settings), once blocking dialogs close.
   useEffect(() => {
-    if (!shouldStartTour || !hasOnboarded || !showTourOnNextLaunch) return;
+    if (step || !shouldStartTour || !hasOnboarded || !showTourOnNextLaunch) return;
     if (isTourOpen || isSettingsOpen || isHelpOpen || isQuickAddOpen || isBalancePromptOpen) return;
     const timer = window.setTimeout(() => {
       setActiveTab('dashboard');
@@ -198,7 +230,7 @@ export const App: React.FC = () => {
       setShouldStartTour(false);
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [shouldStartTour, hasOnboarded, showTourOnNextLaunch, isTourOpen, isSettingsOpen, isHelpOpen, isQuickAddOpen, isBalancePromptOpen]);
+  }, [step, shouldStartTour, hasOnboarded, showTourOnNextLaunch, isTourOpen, isSettingsOpen, isHelpOpen, isQuickAddOpen, isBalancePromptOpen]);
 
   // Storage & RAM diagnostics state
   const [isDiagnosticsActive, setIsDiagnosticsActive] = useState<boolean>(() => isDiagnosticsEnabled());
@@ -231,7 +263,7 @@ export const App: React.FC = () => {
 
   // Automatic Start / End of Month Balance Check-in trigger
   useEffect(() => {
-    if (!balancePromptsEnabled || !hasOnboarded) return;
+    if (firstSession || browserDemoOnly || !balancePromptsEnabled || !hasOnboarded) return;
 
     const today = new Date();
     const year = today.getFullYear();
@@ -266,12 +298,6 @@ export const App: React.FC = () => {
       }
     }
   }, [hasOnboarded, balancePromptsEnabled, monthlyBalances]);
-
-  /** Open the investments workspace on a specific sub-tab (e.g. loans). */
-  const openInvestments = useCallback((sub: InvestSubTab) => {
-    setInvestSubTab(sub);
-    setActiveTab('investments');
-  }, []);
 
   // Compute available months from transactions & balances
   const availableMonths = useMemo(() => {
@@ -320,13 +346,10 @@ export const App: React.FC = () => {
     setIsQuickAddOpen(true);
   }, []);
 
-  const openCalendarBill = useCallback((month: string) => {
-    setBillMonth(month);
+  const handleOpenAddRecurring = useCallback((bill?: RecurringPayment) => {
+    editBill(bill ?? null);
     setIsAddRecurringOpen(true);
   }, []);
-  const handleOpenAddRecurring = useCallback(() => openCalendarBill(
-    selectedMonth === 'All' ? getCurrentMonthKey() : selectedMonth
-  ), [openCalendarBill, selectedMonth]);
   const handleOpenSettings = useCallback(() => setIsSettingsOpen(true), []);
   const handleOpenHelp = useCallback(() => setIsHelpOpen(true), []);
   const handleOpenPhonePreview = useCallback(() => setIsPhoneFrame(true), []);
@@ -335,7 +358,7 @@ export const App: React.FC = () => {
   const goIncome = useCallback(() => setActiveTab('income'), []);
   const goCards = useCallback(() => setActiveTab('cards'), []);
   const goBalances = useCallback(() => setActiveTab('balances'), []);
-  const goLoans = useCallback(() => openInvestments('loans'), [openInvestments]);
+  const goLoans = useCallback(() => setActiveTab('investments', 'loans'), [setActiveTab]);
 
   const handleCreateCategory = useCallback((type: 'Expense' | 'Income', name: string) => {
     const list = type === 'Expense' ? expenseCategories : incomeCategories;
@@ -385,7 +408,10 @@ export const App: React.FC = () => {
       setTransactions(updated);
       showToast('Transaction recorded locally', { label: 'Undo', onAction: async () => {
         const current = loadTransactions();
-        if (!current.includes(newTransaction)) return showToast('The entry changed. Undo stopped.');
+        if (!current.includes(newTransaction)) {
+          const latest = current.find(t => t.id === newTransaction.id);
+          return showToast('Entry changed. Undo stopped.', latest ? { label: 'Review', onAction: () => handleEditTransaction(latest) } : undefined);
+        }
         if (await persistWrite(saveTransactions(current.filter(t => t !== newTransaction)))) showToast('Entry removed');
       }});
     }
@@ -443,10 +469,16 @@ export const App: React.FC = () => {
       if (updates.transactions) {
         const keys = new Set(updates.transactions.map(signature));
         const repeats = updates.transactions.length - keys.size;
-        if (repeats && !confirm('This backup contains ' + repeats + ' possible repeated entries. Restore them exactly as saved?')) return;
+        if (repeats && !await decide('This backup contains ' + repeats + ' possible repeated entries. Restore them exactly as saved?', 'Continue')) return;
       }
       const date = typeof backup.exportedAt === 'string' && Number.isFinite(Date.parse(backup.exportedAt)) ? new Date(backup.exportedAt).toLocaleString() : 'unknown date';
-      if (!confirm(`Replace the included data on this device with the backup from ${date}${updates.transactions ? ` (${updates.transactions.length} transactions)` : ''}? Keep a private file copy before replacing your records.`)) return;
+      const existing = getLocalDatabaseData();
+      const incoming = new Map(updates.transactions?.map(t => [t.id, t]));
+      const changed = existing.transactions.filter(t => incoming.has(t.id) && JSON.stringify(t) !== JSON.stringify(incoming.get(t.id))).length;
+      const removed = existing.transactions.filter(t => !incoming.has(t.id)).length;
+      const preview = updates.transactions ? `\n${incoming.size} incoming transactions · ${changed} changed IDs · ${removed} current entries absent from backup` : '';
+      if (!await decide(`Replace ${Object.keys(updates).join(', ')} with backup from ${date}?${preview}\nSave a private copy first.`, 'Replace data')) return;
+      if (getLocalDatabaseData() !== existing) throw new Error('Data changed. Preview again.');
       await saveLocalDatabaseSections(updates, 'before-import');
       setDemoModeActive(false);
       setIsDemoMode(false);
@@ -500,31 +532,18 @@ export const App: React.FC = () => {
     setIncomeCategories(loadIncomeCategories());
     setIsDemoMode(true);
     setHasOnboarded(true);
-    setShouldStartTour(true);
+    markGuidedTourSeen();
+    setShowTourOnNextLaunch(false);
     showToast('Sample records loaded.');
   };
 
   const handleSelectFresh = async () => {
-    try { await clearAllData(); } catch (error) {
-      console.error(error);
-      showToast('Could not initialize the local database.');
-      return;
-    }
-    setTransactions([]);
-    setCreditCards([]);
-    setRecurringPayments([]);
-    setInvestments([]);
-    setLoans([]);
-    setMonthlyBalances([]);
-    setMonthlyTarget(loadMonthlyTarget());
-    setPaymentMethods(loadPaymentMethods());
-    setExpenseCategories(loadExpenseCategories());
-    setIncomeCategories(loadIncomeCategories());
-    setSelectedMonth(getCurrentMonthKey());
-    setIsDemoMode(false);
+    // The database is already initialized with defaults. Never erase it on welcome.
+    setUserOnboarded(true);
+    markGuidedTourSeen();
+    setShowTourOnNextLaunch(false);
     setHasOnboarded(true);
-    setShouldStartTour(true);
-    showToast('Clean slate ready! Add your first account or transaction.');
+    move('budget');
   };
 
   const handleClearDemoAndStartFresh = async () => {
@@ -660,9 +679,9 @@ export const App: React.FC = () => {
     <div className="min-h-screen bg-[var(--brufin-canvas)] dark:bg-[var(--brufin-canvas)] text-slate-800 dark:text-[var(--brufin-on-dark)] flex flex-col justify-between selection:bg-[var(--brufin-accent-soft)] selection:text-slate-900 dark:selection:bg-[var(--brufin-accent-bg)]/30 dark:selection:text-[var(--brufin-accent-ink)] font-sans antialiased transition-colors duration-200">
       {update.preflight !== null && <UpdateCheck update={update} />}
       {/* Toast Notification */}
-      {toast && (
+      {toast && createPortal(
         <div
-          className="fixed left-1/2 -translate-x-1/2 z-[150] px-4 py-2 rounded-2xl bg-[var(--brufin-accent-bg)] text-white text-xs font-semibold shadow-xl border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] backdrop-blur-md animate-fadeIn flex items-center gap-2"
+          role="status" className="fixed left-1/2 -translate-x-1/2 z-[150] px-4 py-2 rounded-2xl bg-[var(--brufin-accent-bg)] text-white text-xs font-semibold shadow-xl border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] backdrop-blur-md animate-fadeIn flex items-center gap-2"
           style={{
             top: 'calc(var(--app-safe-top, 0px) + 4.5rem)',
           }}
@@ -680,7 +699,7 @@ export const App: React.FC = () => {
               {toast.actionLabel}
             </button>
           )}
-        </div>
+        </div>, document.body
       )}
 
       {/* Desktop navigation + phone-frame preview entry */}
@@ -719,7 +738,7 @@ export const App: React.FC = () => {
           onOpenHelp={handleOpenHelp}
           onTapCoffee={handleTapCoffee}
           diagnosticsExpanded={isDiagnosticsExpanded}
-          pageTitle={tool==='search'?'Search':tool==='plan'?'Plan':VIEW_TITLES[activeTab]}
+          pageTitle={tool==='search'?'Search':VIEW_TITLES[activeTab]}
         >
           {/* Compact diagnostics dropdown anchored to the BruFin logo */}
           {isDiagnosticsActive && (
@@ -732,9 +751,9 @@ export const App: React.FC = () => {
           )}
         </Navbar>
 
-        {hasOnboarded && !isQuickAddOpen && !isSettingsOpen && !isTourOpen && <UpdateBanner update={update} />}
+        {!step && hasOnboarded && !isQuickAddOpen && !isSettingsOpen && !isTourOpen && <UpdateBanner update={update} />}
 
-        {!toast && !isQuickAddOpen && !isSettingsOpen && !isTourOpen && <BackupReminder backups={backups} />}
+        {!step && hasOnboarded && !toast && !isQuickAddOpen && !isSettingsOpen && !isTourOpen && <BackupReminder backups={backups} />}
 
         {/* Demo Mode Notice Banner */}
         {isDemoMode && (
@@ -769,17 +788,18 @@ export const App: React.FC = () => {
 
         {/* View Content */}
         <main
-          className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-7"
+          className="mx-auto w-full max-w-6xl flex-1 px-3 pb-[calc(7.5rem+2px+var(--app-safe-bottom))] pt-3 sm:pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-7"
         >
           <Privacy.Provider value={hidden}>
           <Range.Provider value={period}>
-          <WorkspaceTools setPeriod={setPeriod} month={selectedMonth} rows={transactions} edit={handleEditTransaction} add={openCalendarBill}
+          <WorkspaceTools setPeriod={setPeriod} rows={transactions} edit={handleEditTransaction}
             tool={tool} open={switchTool}/>
           <div hidden={!!tool}>
           <React.Suspense fallback={<div className="py-10 text-center text-sm text-slate-500">Loading view…</div>}>
           <div key={activeTab} className="animate-viewIn">
           {activeTab === 'dashboard' && (
-            <DashboardView onEditTransaction={handleEditTransaction}
+            <DashboardView add={handleOpenQuickAdd}
+              viewMonth={month => { setPeriod(null); setSelectedMonth(month); goExpenses(); }} onEditTransaction={handleEditTransaction}
               transactions={transactions}
               monthlyTarget={monthlyTarget}
               creditCards={creditCards}
@@ -795,7 +815,7 @@ export const App: React.FC = () => {
           )}
 
           {activeTab === 'expenses' && (
-            <ExpensesView
+            <ExpensesView add={handleOpenQuickAdd} reset={() => { setPeriod(null); setSelectedMonth('All'); }}
               transactions={transactions}
               recurringPayments={recurringPayments}
               selectedMonth={selectedMonth}
@@ -826,14 +846,12 @@ export const App: React.FC = () => {
               onDeleteTransaction={handleDeleteTransaction}
               onOpenQuickAdd={handleOpenQuickAdd}
               onBackToMonitor={goDashboard}
-              creditCards={creditCards}
-              paymentMethods={paymentMethods}
               incomeCategories={incomeCategories}
             />
           )}
 
           {activeTab === 'cards' && (
-            <CreditCardsView plans={plans}
+            <CreditCardsView addExpense={name => { prefer(name); handleOpenQuickAdd(); }} plans={plans}
               creditCards={creditCards}
               transactions={transactions}
               selectedMonth={selectedMonth}
@@ -844,12 +862,11 @@ export const App: React.FC = () => {
 
           {activeTab === 'investments' && (
             <InvestmentsView
-              key={investSubTab}
               investments={investments}
               onUpdateInvestments={handleUpdateInvestments}
               loans={loans}
               onUpdateLoans={handleUpdateLoans}
-              initialSubTab={investSubTab}
+              activeSubTab={investSubTab} setActiveSubTab={setInvestSubTab}
             />
           )}
           </div>
@@ -864,14 +881,16 @@ export const App: React.FC = () => {
           activeTab={activeTab}
           onTabChange={setActiveTab}
           onOpenQuickAdd={handleOpenQuickAdd}
+          investSubTab={investSubTab}
           onOpenLoans={goLoans}
         />
       </div>
 
       {/* Modals */}
-      <QuickAddModal rows={transactions} plans={plans} onUpdateCreditCards={handleUpdateCreditCards}
+      <QuickAddModal initialType={activeTab === 'income' && !preferredCard ? 'Income' : 'Expense'} preferredCard={preferredCard} rows={transactions} plans={plans} onUpdateCreditCards={handleUpdateCreditCards}
         isOpen={isQuickAddOpen}
         onClose={() => {
+          prefer('');
           setIsQuickAddOpen(false);
           setEditingTransaction(null);
         }}
@@ -886,15 +905,18 @@ export const App: React.FC = () => {
         onCreatePaymentMethod={handleCreatePaymentMethod}
       />
 
-      <AddRecurringModal
-        defaultMonth={billMonth}
-        isOpen={isAddRecurringOpen}
+      {isAddRecurringOpen && <AddRecurringModal
+        defaultMonth={selectedMonth === 'All' ? getCurrentMonthKey() : selectedMonth}
+        initialData={editingBill}
         onClose={() => setIsAddRecurringOpen(false)}
-        onSave={handleSaveNewRecurring}
+        onSave={async bill => {
+          if (editingBill && !getLocalDatabaseData().recurringPayments.includes(editingBill)) return false;
+          return handleSaveNewRecurring(bill);
+        }}
         creditCards={creditCards}
         paymentMethods={paymentMethods}
         expenseCategories={expenseCategories}
-      />
+      />}
 
       {isSettingsOpen && <React.Suspense fallback={null}><SettingsModal
         plans={plans} creditCards={creditCards} onUpdateCreditCards={handleUpdateCreditCards}
@@ -907,6 +929,8 @@ export const App: React.FC = () => {
         onUpdateTarget={handleUpdateTarget}
         recurringPayments={recurringPayments}
         onUpdateRecurring={handleUpdateRecurring}
+        editingBill={isAddRecurringOpen}
+        openBill={handleOpenAddRecurring}
         paymentMethods={paymentMethods}
         onUpdatePaymentMethods={handleUpdatePaymentMethods}
         expenseCategories={expenseCategories}
@@ -970,7 +994,7 @@ export const App: React.FC = () => {
         onClose={() => setIsHelpOpen(false)}
       />}
 
-      {update.showNotes && hasOnboarded && !shouldStartTour && !isTourOpen && !isBalancePromptOpen &&
+      {!firstSession && update.showNotes && hasOnboarded && !shouldStartTour && !isTourOpen && !isBalancePromptOpen &&
         !isQuickAddOpen && !isAddRecurringOpen && !isSettingsOpen && !isHelpOpen && !archivePreview &&
         !isDiagnosticsModalOpen && !isInstallGuideOpen && <WhatsNew onClose={update.closeNotes} />}
 
@@ -981,7 +1005,10 @@ export const App: React.FC = () => {
         onSelectFresh={handleSelectFresh}
       /></React.Suspense>}
 
-      {/* Contextual first-run tour */}
+      {step && !isSettingsOpen && <Setup step={step} move={move} budget={monthlyTarget}
+        saveBudget={handleUpdateTarget} methods={paymentMethods} creditCards={creditCards}
+        plans={plans} onUpdateCreditCards={handleUpdateCreditCards} expense={handleOpenQuickAdd}
+        manage={() => { setSettingsAnchor('setup-payment'); setIsSettingsOpen(true); }} tour={handleStartTour} />}
       {isTourOpen && <React.Suspense fallback={null}><GuidedTour
         isOpen={isTourOpen}
         isDemoMode={isDemoMode}

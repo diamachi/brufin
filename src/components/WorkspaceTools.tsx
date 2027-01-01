@@ -1,12 +1,16 @@
 import { Range, periodLabel, type Period } from './Range';
 import { useMemo, useState, useContext } from 'react';
 import { ChevronDown, ChevronRight, ListFilter } from 'lucide-react';
-import { formatINR as money, formatDateLabel, formatMonthYearShort, getCurrentMonthKey } from '../utils/dateUtils';
+import { formatINR as money, formatDateLabel, formatMonthYearShort } from '../utils/dateUtils';
 import type { Transaction } from '../types';
 
 import { totals } from '../utils/entries';
-import { getLocalDatabaseData } from '../utils/localDatabase';
-import { Planning, shiftMonth } from './Planning';
+
+function shiftMonth(month: string, by: number) {
+  const [y, m] = month.split('-').map(Number);
+  const date = new Date(y, m - 1 + by, 1);
+  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+}
 
 export function Entries({ rows, edit }: { rows: Transaction[]; edit: (row: Transaction) => void }) {
   const [limit, setLimit] = useState(30);
@@ -77,7 +81,7 @@ export function MonthReview({
           return (
             <div key={key} className="min-w-0">
               {key === 'Savings' ? <span>{key}</span> : (
-                <button className="inline-flex items-center hover:underline" onClick={key === 'Income' ? income : expenses}>
+                <button className="inline-flex items-center rounded-lg font-semibold text-[var(--brufin-accent-ink)] hover:underline" onClick={key === 'Income' ? income : expenses}>
                   {key}<ChevronRight size={12} aria-hidden/>
                 </button>
               )}
@@ -92,11 +96,11 @@ export function MonthReview({
         })}
       </div>
       <div className="flex items-center justify-between gap-2 mt-1 -mb-2 font-semibold text-[var(--brufin-accent-ink)]">
-        <button className="flex items-center gap-1 min-h-11" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <button className="flex items-center gap-1 min-h-11 rounded-xl px-1" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           {expanded && canCompare ? 'vs ' + formatMonthYearShort(previous) : 'Compare'}
           <ChevronDown size={14} aria-hidden className={expanded ? 'rotate-180' : ''}/>
         </button>
-        {history && <button className="flex items-center gap-1 min-h-11" onClick={history}>
+        {history && <button className="flex items-center gap-1 min-h-11 rounded-xl px-1" onClick={history}>
           Balance history <ChevronRight size={14} aria-hidden/>
         </button>}
       </div>
@@ -208,20 +212,16 @@ function Explore({
 }
 
 export function WorkspaceTools({
-  month,
   rows,
   edit,
-  add,
   tool, open,
   setPeriod,
 }: {
   setPeriod: (period: Period | null) => void;
-  month: string;
   rows: Transaction[];
   edit: (row: Transaction) => void;
-  add: (month: string) => void;
   tool: string;
-  open:(tool: 'search'|'plan'|'')=>void;
+  open:(tool: 'search'|'')=>void;
 }) {
   const period = useContext(Range);
   return (
@@ -245,14 +245,6 @@ export function WorkspaceTools({
           }}
           rows={rows}
           edit={edit}
-        />
-      )}
-      {tool === 'plan' && (
-        <Planning
-          key={month}
-          initial={month === 'All' ? getCurrentMonthKey() : month}
-          data={getLocalDatabaseData()}
-          add={add}
         />
       )}
     </>

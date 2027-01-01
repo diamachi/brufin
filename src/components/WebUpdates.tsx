@@ -45,6 +45,12 @@ export function UpdateSettings({ update }: { update: WebUpdate }) {
 }
 
 const highlights: Record<string, string[]> = {
+  '0.9.8': [
+    'Choose any due day from 1 to 31 in Expenses or Settings.',
+    'Pick a saved card or add one while logging an expense.',
+    'See your daily allowance. Search Settings to customize the dashboard and hide amounts.',
+    'Archive old cards and review payment due dates. With recovery enabled, find a copy before your last transaction deletion in Settings → Data.',
+  ],
   '0.9.7': [
     'Records now stay on this device. Use Save backup in Settings to move a copy to another phone.',
     'With local copies enabled, find your previous ledger under Settings → Data → Recovery history after an update.',
@@ -58,7 +64,6 @@ const highlights: Record<string, string[]> = {
     'Updated light and dark colors and simplified the transaction form.',
   ],
   '0.9.4': [
-    'Open Plan in the header for your payment calendar, savings goals and monthly net worth snapshots.',
     'Search across dates, copy entries and undo changes. Tap a spending category to see its transactions.',
     'Track card payments and simulate lump sums or extra monthly loan payments without changing your actual balance.',
   ],

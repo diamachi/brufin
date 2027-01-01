@@ -43,7 +43,8 @@ interface Props {
   onUpdateInvestments: (items: InvestmentItem[]) => Promise<boolean>;
   loans?: LoanItem[];
   onUpdateLoans?: (loans: LoanItem[]) => Promise<boolean>;
-  initialSubTab?: InvestSubTab;
+  activeSubTab: InvestSubTab;
+  setActiveSubTab: (tab: InvestSubTab) => void;
 }
 
 const InvestmentsViewComponent: React.FC<Props> = ({
@@ -51,10 +52,9 @@ const InvestmentsViewComponent: React.FC<Props> = ({
   onUpdateInvestments,
   loans = [],
   onUpdateLoans = async () => false,
-  initialSubTab = 'investments',
+  activeSubTab, setActiveSubTab,
 }) => {
   React.useContext(Privacy);
-  const [activeSubTab, setActiveSubTab] = useState<InvestSubTab>(initialSubTab);
 
   // Modal state for adding/editing investments
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -162,7 +162,11 @@ const InvestmentsViewComponent: React.FC<Props> = ({
       </div>
 
       <div hidden={activeSubTab !== 'investments'} className="space-y-4">
-        <PortfolioOverview investments={investments} />
+        {investments.length ? <PortfolioOverview investments={investments} /> :
+          <section className="bf-panel text-center space-y-3">
+            <p>Track your first holding and its current value.</p>
+            <button className="bf-btn bf-main" onClick={() => handleOpenAddModal('mutual_fund')}>Add investment</button>
+          </section>}
         {groups.map(([type, title, action, Icon]) => {
           const items = investments.filter(item => item.type === type);
           return (

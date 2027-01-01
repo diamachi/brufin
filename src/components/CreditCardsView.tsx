@@ -1,3 +1,4 @@
+import { paymentDue } from '../utils/cardSummary';
 import { EmptyArt } from './EmptyArt';
 import { Privacy } from './Privacy';
 /**
@@ -19,8 +20,9 @@ import { CardPicker } from './CardPicker';
 import { CardFace } from './CardFace';
 
 
-import { PayBill } from './Planning';
+import { PayBill, CardPayments } from './CardPayments';
 interface Props {
+  addExpense: (name: string) => void;
   plans: import('../types').Plan[];
   creditCards: CreditCard[];
   transactions: Transaction[];
@@ -30,7 +32,7 @@ interface Props {
 }
 
 const CreditCardsViewComponent: React.FC<Props> = ({
-  plans, creditCards,
+  plans, creditCards, addExpense,
   transactions,
   selectedMonth,
   onEditTransaction,
@@ -134,7 +136,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
       {/* 1. Header Overview Bar */}
       <header className="flex items-center justify-between gap-3">
         <div><h2 className="font-bold">Credit cards</h2><p className="text-xs">{formatINR(totalSpentAcrossAll)} spent across cards this cycle</p></div>
-        <button className="bf-btn flex items-center gap-1" onClick={handleOpenAdd}><Plus size={15}/>Add credit card</button>
+        {creditCards.length > 0 && <button className="bf-btn flex items-center gap-1" onClick={handleOpenAdd}><Plus size={15}/>Add credit card</button>}
       </header>
 
       {/* 2. Empty State if no cards exist */}
@@ -165,14 +167,20 @@ const CreditCardsViewComponent: React.FC<Props> = ({
             <div onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} className="touch-pan-y select-none">
               <CardFace card={activeCard} onEdit={() => handleOpenEdit(activeCard)} onDelete={() => handleDeleteCard(activeCard)} />
             </div>
-            <PayBill key={activeCard.id+activeCard.cycleEnd} plans={plans} cardId={activeCard.id} statement={activeCard.cycleEnd} spent={activeCard.spent}/>
+            <div className="flex flex-wrap items-center gap-2">
+              {!activeCard.archived && <button className="bf-btn flex-1" aria-label={'Add expense to ' + activeCard.shortName}
+                onClick={() => addExpense(activeCard.name)}>Add expense</button>}
+              <PayBill due={paymentDue(activeCard.cycleEnd, activeCard.dueDay)} key={activeCard.id+activeCard.cycleEnd}
+                plans={plans} cardId={activeCard.id} statement={activeCard.cycleEnd} spent={activeCard.spent}/>
+            </div>
+            <CardPayments key={activeCard.id} cardId={activeCard.id} plans={plans} />
           </section>
         )
       )}
 
       {/* 4. Filtered Transactions for this single active card */}
       {activeCard && (
-        <div className="p-5 rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm space-y-3">
+        <div className="p-3 sm:p-4 rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="min-w-0 break-words text-xs font-bold text-slate-900 dark:text-[var(--brufin-on-dark)] uppercase tracking-wider">
               {activeCard.shortName} Expenses
@@ -193,6 +201,8 @@ const CreditCardsViewComponent: React.FC<Props> = ({
                 return (
                   <div
                     key={t.id}
+                    role="button" tabIndex={0}
+                    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onEditTransaction(t); } }}
                     onClick={() => onEditTransaction(t)}
                     className="flex cursor-pointer items-start justify-between gap-3 py-3 transition-colors hover:bg-slate-50 dark:hover:bg-[var(--brufin-hover-dark)]/30 sm:items-center"
                   >
@@ -212,7 +222,7 @@ const CreditCardsViewComponent: React.FC<Props> = ({
                         </p>
                       </div>
                     </div>
-                    <span className="shrink-0 whitespace-nowrap text-xs font-black text-rose-600 dark:text-rose-400">
+                    <span className="bf-numbers max-w-[45%] text-right text-sm font-black text-rose-600 dark:text-rose-400">
                       -{formatINR(t.amount)}
                     </span>
                   </div>

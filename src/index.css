@@ -702,13 +702,6 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
-/* Very narrow phones: let the month control share remaining space without colliding with header actions. */
-@media (max-width: 359px) {
-  .app-header-grid {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-}
-
 .bf-btn {
   font-size:.75rem; line-height:1.35; font-weight:650; min-height:44px; min-width:42px;
   background:var(--brufin-surface); border:1px solid var(--brufin-line);
@@ -720,14 +713,14 @@ input[type="range"]::-moz-range-thumb {
 .bf-btn.bf-main {background:var(--brufin-accent-bg); color:white}
 .bf-btn:disabled {opacity:.6}
 .bf-panel {
-  padding:1rem; border:1px solid var(--brufin-line); border-radius:1.35rem; min-width:0;
+  padding:clamp(.75rem, 3vw, 1rem); border:1px solid var(--brufin-line); border-radius:1rem; min-width:0;
   font-size:.8125rem; line-height:1.55; overflow-wrap:anywhere; background:var(--brufin-surface);
 }
 .bf-panel h3 {display:flex; gap:.55rem; align-items:center; font-weight:750; font-size:.95rem; margin-bottom:.8rem}
 .bf-panel h3 svg {color:var(--brufin-accent-ink); width:19px}
 .bf-form {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; margin-top:.8rem}
 .bf-panel label,.bf-label {font-size:.75rem; font-weight:650;min-width:0}
-.bf-panel input,.bf-panel select {
+.bf-panel input:not([type=checkbox]),.bf-panel select {
   display:block; min-width:0; width:100%; margin-top:.3rem; padding:0 .6rem; height:44px;
   font-size:1rem; background:var(--brufin-surface-alt); border:1px solid var(--brufin-line);border-radius:.75rem;
 }
@@ -747,14 +740,6 @@ html[data-private] :is(input[type=number],input[inputmode=decimal],input[inputmo
 .bf-actions button:is(:hover,[aria-expanded=true],[aria-pressed=true]) {
   color:var(--brufin-accent-ink); background:var(--brufin-accent-soft);
 }
-@media(max-width: 959px),(min-width:1024px) and (max-width:1199px) {
-  .app-header-grid {grid-template-columns:auto minmax(0,1fr) auto}
-}
-@media(max-width: 639px) {
-  .bf-actions button {min-width:clamp(30px,10vw,44px); padding:0}
-  .app-header-grid [data-tour=month-filter] {padding:0 .25rem; gap:.25rem; width:clamp(90px,28vw,116px)}
-  .app-header-grid [data-tour=month-filter] svg:first-child {display:none}
-}
 .bf-choice {border-bottom:1px solid var(--brufin-line); font-size:.8125rem}
 .bf-choice[open] {padding-bottom:.75rem}
 .bf-choice summary {display:flex; align-items:center; min-height:44px; cursor:pointer; gap:.65rem}
@@ -765,3 +750,226 @@ html[data-private] :is(input[type=number],input[inputmode=decimal],input[inputmo
 .bf-choice[open] summary:after {transform:rotate(225deg)}
 
 .bill-paid {background:var(--brufin-positive-soft); color:var(--brufin-positive-ink); border-color:var(--brufin-positive-border)}
+
+.bf-decision {
+  margin: auto;
+  background: var(--brufin-canvas);
+  color: inherit;
+  width: min(26rem, 94vw);
+  border-radius: 1.5rem;
+  padding: 1.25rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.bf-welcome-options button {
+  border:1px solid var(--brufin-accent-ink);
+  border-radius:1rem;
+  padding:.875rem 1rem;
+  background:color-mix(in srgb,var(--brufin-accent-ink) 7%,var(--brufin-surface));
+}
+.bf-welcome-options button:is(:hover,:focus-visible,:active) {
+  background:color-mix(in srgb,var(--brufin-accent-ink) 15%,var(--brufin-surface));
+}
+.bf-welcome-options button:focus-visible {
+  outline:2px solid var(--brufin-accent-ink);
+  outline-offset:3px;
+}
+.dashboard-container :is(.dashboard-summary-grid > *, .expense-distribution-container, .dashboard-portfolio-grid > *) {
+  border-radius:1.375rem;
+  border-color:color-mix(in srgb,currentColor 22%,var(--brufin-surface));
+  box-shadow:0 2px 5px rgb(35 20 12 / .07);
+}
+.dashboard-summary-grid > .bf-panel {padding:1rem}
+.dashboard-summary-grid button[aria-expanded=true] {background:var(--brufin-accent-soft)}
+nav .brufin-segment[aria-current=page] {
+  background:var(--brufin-accent-ink);
+  color:var(--brufin-surface);
+  border-color:transparent;
+}
+.bf-decision p { margin-bottom: 1rem; }
+.bf-decision::backdrop { background: rgb(0 0 0 / .62); }
+.bf-decision button, .bf-btn, [role=dialog] button, .bf-choice summary, .bf-options button {
+  min-height: 44px;
+}
+.bf-options { display:flex; gap:.45rem; flex-wrap:wrap; align-items:center; }
+.bf-options button {
+  font-size:.875rem;
+  padding:.45rem .75rem;
+  border:1px solid var(--brufin-line);
+  border-radius:1rem;
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+.bf-options button[aria-pressed=true] { border-color:var(--brufin-accent-ink); font-weight:700; }
+.bf-options button[aria-pressed=true]::before { content:'✓ '; }
+:focus-visible { outline: 2px solid var(--brufin-accent-ink); outline-offset:2px; }
+.dashboard-container, .bf-numbers { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+[role=dialog] p.text-xs { font-size:.875rem; }
+@media(max-width:640px) {
+  .bf-decision { margin:auto auto 0; width:100%; padding-bottom:calc(1rem + env(safe-area-inset-bottom)); }
+  .bf-settings { padding:0; }
+  .bf-settings > [role=dialog] { height:100dvh; max-height:100dvh; border-radius:0; padding-block:var(--app-safe-top,0px) var(--app-safe-bottom,0px); }
+}
+@media(prefers-reduced-motion:reduce) {
+  *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+}
+.bf-input {
+  display:block; min-height:44px; padding:.5rem .75rem; margin-top:.3rem;
+  background:var(--brufin-surface-alt); border:1px solid var(--brufin-line); border-radius:.75rem;
+}
+.bf-settings-body > input[type=search] {margin-top:0}
+.bf-settings-body {scrollbar-width:thin; scrollbar-color:var(--brufin-accent-border) transparent}
+.bf-settings .bf-pages button {min-height:4.5rem; padding:.875rem .75rem; gap:.75rem; font-size:1rem}
+.bf-settings .bf-pages small {margin-top:.25rem; font-size:.875rem; line-height:1.45}
+.bf-settings .bf-panel .bf-check-row {
+  display:flex; align-items:center; gap:1rem; min-height:3.5rem; padding:.75rem 0;
+  font-size:.9375rem; font-weight:500; line-height:1.45; cursor:pointer;
+}
+.bf-check-row + .bf-check-row {border-top:1px solid var(--brufin-line)}
+.bf-check-row + p {margin-top:.5rem}
+.bf-settings button[role=switch] {min-height:1.5rem; align-items:center}
+.bf-settings button[role=switch] > span {background:#fff}
+:is(.bf-settings,.bf-bill) input[type=checkbox] {
+  appearance:none; flex:none; display:grid; place-content:center; cursor:pointer;
+  width:1.4rem; height:1.4rem; margin:0; padding:0; border-radius:.45rem;
+  border:1.5px solid var(--brufin-accent-border); background:var(--brufin-surface-alt);
+}
+:is(.bf-settings,.bf-bill) input[type=checkbox]:checked {
+  background:var(--brufin-accent-bg); border-color:var(--brufin-accent-bg);
+}
+:is(.bf-settings,.bf-bill) input[type=checkbox]:checked::before {
+  content:""; width:.45rem; height:.77rem; border:solid white;
+  border-width:0 .14rem .14rem 0; transform:translateY(-.08rem) rotate(45deg);
+}
+@media(forced-colors:active) {
+  :is(.bf-settings,.bf-bill) input[type=checkbox] {appearance:auto}
+  :is(.bf-settings,.bf-bill) input[type=checkbox]:checked::before {content:none}
+}
+.bf-decision, [role=dialog] { color:var(--brufin-on-dark,inherit); }
+html:not(.dark) .bf-decision, html:not(.dark) [role=dialog] { color:#342922; }
+
+/* Shared destinations in Settings and More. */
+.bf-pages {
+  border:1px solid var(--brufin-line);
+  border-radius:1.25rem;
+  background:var(--brufin-surface);
+  overflow:hidden;
+}
+.bf-pages button {
+  width:100%; display:flex; align-items:center; gap:.75rem; padding:.875rem;
+  text-align:left; font-size:.9375rem; line-height:1.4; cursor:pointer;
+}
+.bf-pages button + button {border-top:1px solid var(--brufin-line)}
+.bf-pages button:is(:hover,:focus-visible,[aria-current=page]) {background:var(--brufin-surface-alt)}
+.bf-pages button:focus-visible {outline-offset:-3px}
+.bf-pages small {display:block; font-size:.8125rem; margin-top:.15rem; opacity:.8}
+.bf-page-icon {
+  display:grid; place-items:center; width:2.375rem; height:2.375rem; flex:none;
+  border-radius:.875rem; background:var(--brufin-accent-soft); color:var(--brufin-accent-ink);
+}
+.bf-pages b {font-size:.8125rem; color:var(--brufin-accent-ink)}
+.bf-pages button > svg {flex:none; opacity:.65}
+.bf-settings [role=dialog] {background:var(--brufin-canvas)}
+.bf-settings [role=dialog] > div:first-child {background:var(--brufin-surface)}
+:is(.bf-bill,.bf-settings,.bf-entry) :is(input:not([type=checkbox],[type=range],[type=radio],[type=file]),select,textarea) {
+  border-radius:.875rem; min-height:44px; font-size:1rem;
+  background:var(--brufin-surface-alt); border-color:var(--brufin-line);
+}
+:is(.bf-bill,.bf-settings,.bf-entry) button {font-size:.875rem}
+:is(.bf-bill,.bf-entry) button[type=submit], .bf-btn.bf-main {
+  background:var(--brufin-accent-bg); color:white; border-radius:.875rem; font-weight:700;
+}
+.bf-entry #quick-add-amount {font-size:1.5rem}
+.bf-entry {padding-top:calc(var(--app-safe-top) + .4rem)}
+.bf-entry-actions {padding-bottom:calc(.5rem + var(--app-safe-bottom));background:var(--brufin-surface)}
+.bf-entry form {overflow:hidden}
+.bf-entry [role=dialog] {max-height:min(100%,90dvh)}
+.bf-entry .bf-choice summary {display:grid; grid-template-columns:minmax(0,auto) minmax(3rem,1fr) auto; padding-block:.5rem}
+.bf-entry .bf-choice summary b {min-width:0}
+@media(max-height:480px) {
+  .bf-entry-actions {padding-bottom:.25rem}
+  .bf-entry [role=dialog] {max-height:100%}
+}
+/* The label and the trigger each use their own center, independent of side controls. */
+.app-header-grid {position:relative; min-height:44px}
+.bf-month {position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); width:max-content; z-index:1}
+.bf-actions {grid-column:3}
+.bf-month-trigger {
+  position:relative; display:flex; align-items:center; justify-content:center;
+  padding:0 2rem; min-height:44px; min-width:9rem; border-radius:999px;
+  background:color-mix(in srgb,var(--brufin-accent-ink) 13%,var(--brufin-canvas));
+  border:1px solid color-mix(in srgb,var(--brufin-accent-ink) 32%,var(--brufin-canvas));
+  color:inherit; font-size:.875rem; font-weight:700; white-space:nowrap;
+}
+.bf-month-label {display:block; text-align:center; line-height:1.2; font-variant-numeric:tabular-nums}
+.bf-month-trigger > svg {position:absolute; inset-block:0; margin-block:auto}
+.bf-month-trigger > svg:first-child {left:.75rem}
+.bf-month-trigger > svg:last-child {right:.75rem}
+.dark .bf-month-trigger {
+  background:color-mix(in srgb,var(--brufin-accent-ink) 22%,var(--brufin-canvas));
+  color:var(--brufin-on-dark);
+}
+.bf-month-trigger:is(:hover,[aria-expanded=true]) {border-color:var(--brufin-accent-ink)}
+@media(max-width:760px) {
+  .app-header-grid {
+    grid-template-columns:repeat(2,minmax(0,3fr)) calc(var(--month-width) + 16px) repeat(3,minmax(0,2fr));
+    --month-width:clamp(104px,30vw,144px);
+    gap:0;
+  }
+  .bf-brand {grid-column:1; justify-content:center}
+  .bf-wordmark {display:none}
+  .bf-brand button {width:100%; margin:0}
+  .bf-brand button svg {max-width:100%}
+  .bf-actions {display:contents}
+  .bf-actions button {grid-row:1; justify-self:center; min-width:0; width:100%; max-width:48px; padding:0}
+  .bf-actions button:nth-child(1) {grid-column:2}
+  .bf-actions button:nth-child(2) {grid-column:4}
+  .bf-actions button:nth-child(3) {grid-column:5}
+  .bf-actions button[data-tour=settings] {grid-column:6}
+  .bf-month {width:var(--month-width)}
+  .bf-month-trigger {width:100%; min-width:0; font-size:clamp(12px,3.35vw,15px); padding:0}
+  .bf-month-trigger > svg:first-child {display:none}
+  .bf-month-trigger > svg:last-child {right:5px; width:15px; height:15px; stroke-width:2.5}
+}
+
+/* Shared field and menu styling. Keep the system picker on older WebViews. */
+select, .bf-panel select, button[role=combobox] {
+  width:100%; min-width:0; min-height:44px; padding:.625rem .875rem;
+  border:1px solid color-mix(in srgb,var(--brufin-accent-ink) 35%,var(--brufin-line));
+  border-radius:.875rem; background-color:var(--brufin-surface-alt);
+  color:inherit; font:inherit; font-size:.9375rem; font-weight:550; line-height:1.35;
+  text-align:start; text-overflow:ellipsis; cursor:pointer;
+}
+select {color-scheme:light}
+.dark select {color-scheme:dark}
+select:focus-visible, button[role=combobox]:focus-visible {
+  outline:2px solid var(--brufin-accent-ink); outline-offset:2px;
+}
+[role=listbox] [role=option] {
+  min-height:44px; padding:.625rem .75rem; border-radius:.75rem; font-size:.875rem;
+}
+[role=listbox] [role=option][aria-selected=true] {
+  background:var(--brufin-accent-selected); color:var(--brufin-accent-ink); font-weight:700;
+}
+@supports (appearance:base-select) and selector(::picker(select)) {
+  select, select::picker(select) {appearance:base-select}
+  select {align-items:center; gap:.625rem}
+  select::picker-icon {
+    content:''; flex:none; width:.5rem; height:.5rem; margin:0 .25rem .25rem auto;
+    border:solid var(--brufin-accent-ink); border-width:0 2px 2px 0; transform:rotate(45deg);
+  }
+  select:open::picker-icon {transform:rotate(225deg); margin-block:.25rem 0}
+  select::picker(select) {
+    margin-block:.375rem; padding:.375rem; max-height:min(45dvh,19rem);
+    max-width:calc(100vw - 1.5rem); overflow-y:auto; overscroll-behavior:contain;
+    border:1px solid var(--brufin-line); border-radius:1rem; background:var(--brufin-surface);
+    color:inherit; box-shadow:0 10px 28px rgb(0 0 0 / .2);
+  }
+  select option {
+    display:flex; align-items:center; min-height:44px; padding:.625rem .75rem; gap:.75rem;
+    border-radius:.75rem; font-size:.875rem; white-space:normal; overflow-wrap:anywhere;
+  }
+  select option:is(:focus-visible,:hover) {background:var(--brufin-surface-alt)}
+  select option:checked {background:var(--brufin-accent-selected); color:var(--brufin-accent-ink); font-weight:700}
+  select option::checkmark {order:1; margin-inline-start:auto}
+}

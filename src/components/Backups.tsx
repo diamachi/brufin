@@ -62,7 +62,7 @@ export function BackupPanel({ backups, onRestore }: { backups: Backups; onRestor
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-32 flex-1">
           <h3 className="text-sm font-bold flex items-center gap-2"><ShieldCheck size={16}/> Backup health</h3>
-          <p className={note}>{history ? history.enabled ? (history.days.length + Number(history.beforeImport) + Number(history.beforeUpdate)) + ' local recovery copies' : 'Local recovery off' : 'Checking recovery history…'}</p>
+          <p className={note}>{history ? history.enabled ? (history.days.length + Number(history.beforeDelete) + Number(history.beforeImport) + Number(history.beforeUpdate)) + ' local recovery copies' : 'Local recovery off' : 'Checking recovery history…'}</p>
           {schedule.changed > schedule.confirmed && <p className={note}>Changes since last file backup</p>}
           <p className={note}>{schedule.confirmed ? 'Last confirmed ' + dateLabel(schedule.confirmed) : 'No file confirmed yet'}</p>
         </div>
@@ -84,13 +84,13 @@ export function BackupPanel({ backups, onRestore }: { backups: Backups; onRestor
             Automatic local copies
             <input type="checkbox" className="size-5 accent-[var(--brufin-accent-bg)]" checked={history.enabled} onChange={backups.toggle} />
           </label>
-          <p className={note}>When enabled, BruFin keeps the first snapshot from each of the last seven days of use and separate copies from before your latest import and update. Clearing app storage removes these copies.</p>
+          <p className={note}>When enabled, BruFin keeps the first snapshot from each of the last seven days of use and separate copies from before your latest transaction deletion, import and update. Clearing app storage removes these copies.</p>
           {history.enabled && <details>
-            <summary className="cursor-pointer py-2 text-xs font-semibold text-[var(--brufin-accent-ink)]">Recovery history ({history.days.length + Number(history.beforeImport) + Number(history.beforeUpdate)})</summary>
-            {!history.beforeUpdate && !history.beforeImport && !history.days.length && <p className={note}>Your first copy will appear after you save a record.</p>}
-            {[...(history.beforeUpdate ? ['before-update'] : []), ...(history.beforeImport ? ['before-import'] : []), ...history.days].map(day =>
+            <summary className="cursor-pointer py-2 text-xs font-semibold text-[var(--brufin-accent-ink)]">Recovery history ({history.days.length + Number(history.beforeDelete) + Number(history.beforeImport) + Number(history.beforeUpdate)})</summary>
+            {!history.beforeDelete && !history.beforeUpdate && !history.beforeImport && !history.days.length && <p className={note}>Your first copy will appear after you save a record.</p>}
+            {[...(history.beforeDelete ? ['before-delete'] : []), ...(history.beforeUpdate ? ['before-update'] : []), ...(history.beforeImport ? ['before-import'] : []), ...history.days].map(day =>
               <button type="button" className="flex min-h-11 w-full items-center gap-2 text-xs" key={day} disabled={loading} onClick={() => restore(day)}>
-                <History aria-hidden size={14} />{day === 'before-update' ? 'Before last update' : day === 'before-import' ? 'Before last import' : day}
+                <History aria-hidden size={14} />{day === 'before-delete' ? 'Before last transaction deletion' : day === 'before-update' ? 'Before last update' : day === 'before-import' ? 'Before last import' : day}
                 <span className="ml-auto font-semibold">Restore…</span>
               </button>)}
           </details>}

@@ -13,6 +13,7 @@ export interface Transaction {
   date: string; // YYYY-MM-DD
   timestamp?: string; // YYYY-MM-DD HH:MM:SS
   remarks?: string;
+  goalId?: string; // Optional contribution to a savings goal, counted once as an expense.
   recurringId?: string; // Links to recurring payment if auto-posted
 }
 
@@ -24,6 +25,8 @@ export interface CreditCard {
   bank: string;
   last4: string;
   limit: number;
+  dueDay?: number;
+  archived?: boolean;
   statementDay: number; // day of month, e.g. 20
   cardTone?: 'theme' | 'clay' | 'coffee' | 'pine' | 'ocean' | 'plum';
   // Keep styling metadata from earlier exports separate from explicit colour choices.

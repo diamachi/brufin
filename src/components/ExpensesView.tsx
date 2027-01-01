@@ -33,7 +33,9 @@ interface Props {
   selectedMonth: string;
   onEditTransaction: (t: Transaction) => void;
   onDeleteTransaction: (id: string) => void;
-  onOpenAddRecurring: () => void;
+  add: () => void;
+  reset: () => void;
+  onOpenAddRecurring: (bill?: RecurringPayment) => void;
   onPostRecurring: (rec: RecurringPayment) => void;
   onPostAllDueRecurring: () => void;
   creditCards?: CreditCard[];
@@ -61,7 +63,9 @@ const ExpenseRow = React.memo(function ExpenseRow({
       className="flex items-start justify-between gap-3 rounded-2xl border border-[var(--brufin-line)]/70 bg-white p-3 shadow-xs transition-all hover:border-[var(--brufin-accent-border)]/50 active:scale-[0.99] cursor-pointer dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface)] sm:items-center"
     >
       {/* Left: Category Icon with subtle color tint + Clean Title & Meta */}
-      <div className="flex items-center space-x-3 min-w-0 flex-1">
+      <div role="button" tabIndex={0} aria-label={'Edit ' + (t.description || t.category)}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onEditTransaction(t); } }}
+        className="flex items-center space-x-3 min-w-0 flex-1">
         <div
           className="category-chip w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border border-black/5 dark:border-white/5"
           style={{ '--cat-color': categoryColor } as React.CSSProperties}
@@ -79,8 +83,8 @@ const ExpenseRow = React.memo(function ExpenseRow({
       </div>
 
       {/* Right: Bold Amount + Minimal Delete Action */}
-      <div className="flex items-center space-x-2.5 shrink-0">
-        <span className="text-xs sm:text-sm font-black text-[var(--brufin-accent-ink)]">
+      <div className="bf-numbers flex items-center space-x-1 max-w-[56%] text-right">
+        <span className="text-sm font-black text-[var(--brufin-accent-ink)]">
           -{formatINR(t.amount)}
         </span>
         <button
@@ -89,7 +93,7 @@ const ExpenseRow = React.memo(function ExpenseRow({
             e.stopPropagation();
             onDeleteTransaction(t.id);
           }}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:text-slate-500 dark:hover:text-rose-400 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+          className="min-h-11 min-w-11 grid place-items-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:text-slate-500 dark:hover:text-rose-400 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
           title="Delete"
           aria-label="Delete transaction"
         >
@@ -106,7 +110,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
   selectedMonth,
   onEditTransaction,
   onDeleteTransaction,
-  onOpenAddRecurring,
+  onOpenAddRecurring, add, reset,
   onPostRecurring,
   onPostAllDueRecurring,
   creditCards = [],
@@ -224,6 +228,11 @@ const ExpensesViewComponent: React.FC<Props> = ({
         eyebrow={`Expenses · ${period ? periodLabel(period) : selectedMonth === 'All' ? 'All Time' : formatMonthYear(selectedMonth)}`}
         value={formatINR(totalExpenseAmount)}
         tone="accent"
+        action={
+          <button type="button" onClick={add} className="bf-btn bf-main inline-flex items-center gap-1.5">
+            <Plus size={16} aria-hidden /> Add expense
+          </button>
+        }
         description={
           <>
             {expenseTransactions.length} {expenseTransactions.length === 1 ? 'transaction' : 'transactions'}
@@ -290,6 +299,8 @@ const ExpensesViewComponent: React.FC<Props> = ({
                     </div>
                     <p className="mt-0.5 break-words text-xs leading-snug text-slate-500 dark:text-slate-400">
                       {r.paymentMode.replace('Credit Card - ', 'CC: ')} • {r.validTill || 'Recurring'}
+                      <button className="block min-h-11 font-bold text-[var(--brufin-accent-ink)]" aria-label={'Edit ' + r.name}
+                        onClick={() => onOpenAddRecurring(recurringPayments.find(b => b.id === r.id))}>Edit bill</button>
                     </p>
                   </div>
                 </div>
@@ -313,20 +324,20 @@ const ExpensesViewComponent: React.FC<Props> = ({
           </div>
 
           <div className="flex flex-col gap-2 pt-1 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-xs leading-relaxed">Bills disappear from here as soon as you add them.</span>
+            <span className="text-xs leading-relaxed"><button className="bf-btn" aria-expanded={showAllRecurringRules} onClick={() => setShowAllRecurringRules(!showAllRecurringRules)}>{showAllRecurringRules ? 'Hide bills' : 'Manage all bills'}</button></span>
             <button
               type="button"
-              onClick={onOpenAddRecurring}
+              onClick={() => onOpenAddRecurring()}
               className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1 rounded-xl border border-[var(--brufin-line)] px-3 font-bold text-[var(--brufin-accent-ink)] hover:bg-[var(--brufin-warm-soft)] dark:border-[var(--brufin-line)] sm:w-auto sm:border-transparent sm:px-1"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span className="whitespace-nowrap">Add New Rule</span>
+              <span className="whitespace-nowrap">Add recurring bill</span>
             </button>
           </div>
         </div>
       ) : (
         /* When all bills are posted or none due, show a clean, subtle bar with manage rules toggle */
-        <div className="p-3 rounded-2xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm flex items-center justify-between text-xs">
+        <div className="p-3 rounded-2xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm flex flex-wrap gap-2 items-center justify-between text-xs">
           <div className="flex items-center space-x-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span className="font-semibold text-slate-700 dark:text-slate-300">
@@ -342,12 +353,12 @@ const ExpensesViewComponent: React.FC<Props> = ({
                 onClick={() => setShowAllRecurringRules(!showAllRecurringRules)}
                 className="px-2 py-1 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[var(--brufin-surface-alt)] flex items-center gap-1 cursor-pointer"
               >
-                <span>{showAllRecurringRules ? 'Hide Rules' : 'View Rules'}</span>
+                <span>{showAllRecurringRules ? 'Hide bills' : 'Manage bills'}</span>
                 {showAllRecurringRules ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
               </button>
             )}
             <button
-              onClick={onOpenAddRecurring}
+              onClick={() => onOpenAddRecurring()}
               className={`px-2.5 py-1 rounded-xl font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer ${
                 recurringPayments.length === 0
                   ? 'bg-[var(--brufin-accent-bg)] text-white shadow-sm hover:bg-[var(--brufin-accent-bg-hover)]'
@@ -355,7 +366,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
               }`}
             >
               <Plus className="w-3 h-3" />
-              <span>{recurringPayments.length === 0 ? 'Add first bill' : 'New Bill'}</span>
+              <span>Add recurring bill</span>
             </button>
           </div>
         </div>
@@ -367,10 +378,10 @@ const ExpensesViewComponent: React.FC<Props> = ({
           <div className="flex items-center justify-between border-b border-[var(--brufin-line)]/40 dark:border-[var(--brufin-line)] pb-2">
             <span className="text-xs font-bold text-[var(--brufin-accent-ink)] flex items-center gap-1.5">
               <Repeat className="w-3.5 h-3.5" />
-              <span>Recurring rules ({recurringPayments.length})</span>
+              <span>Recurring bills ({recurringPayments.length})</span>
             </span>
             <button
-              onClick={onOpenAddRecurring}
+              onClick={() => onOpenAddRecurring()}
               className="text-xs font-bold text-[var(--brufin-accent-ink)] hover:underline cursor-pointer"
             >
               + Add Bill
@@ -404,6 +415,8 @@ const ExpensesViewComponent: React.FC<Props> = ({
                 </div>
                 <div className="text-right shrink-0">
                   <span className="font-bold text-slate-900 dark:text-white">{formatINR(r.amount)}</span>
+                  <button className="bf-btn block mt-1" aria-label={'Edit schedule for ' + r.name}
+                    onClick={() => onOpenAddRecurring(recurringPayments.find(b => b.id === r.id))}>Edit</button>
                 </div>
               </div>
             ))}
@@ -450,15 +463,14 @@ const ExpensesViewComponent: React.FC<Props> = ({
         {/* Filter Dropdowns */}
         {showFilters && (
           <div className="p-3 rounded-2xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm space-y-2.5 animate-fadeIn text-xs">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
                   Category
                 </label>
                 <select
-                  value={categoryFilter}
+                  aria-label="Category" value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-2.5 py-1.5 text-xs text-slate-800 dark:text-white focus:outline-none"
                 >
                   <option value="All">All Categories</option>
                   {categoryOptions.map((c) => (
@@ -472,9 +484,8 @@ const ExpensesViewComponent: React.FC<Props> = ({
                   Payment Method
                 </label>
                 <select
-                  value={paymentModeFilter}
+                  aria-label="Payment method" value={paymentModeFilter}
                   onChange={(e) => setPaymentModeFilter(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-2.5 py-1.5 text-xs text-slate-800 dark:text-white focus:outline-none"
                 >
                   <option value="All">All Payment Modes</option>
                   {paymentModes.map((pm) => (
@@ -505,12 +516,11 @@ const ExpensesViewComponent: React.FC<Props> = ({
           <div className="p-8 rounded-3xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] text-center space-y-3">
             <EmptyArt kind="expense"/>
             <div>
-              <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">No expenses found</h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {searchQuery || categoryFilter !== 'All' || paymentModeFilter !== 'All'
-                  ? 'Try clearing the search or category filter.'
-                  : 'Tap the + button below to add an expense.'}
-              </p>
+              {transactions.some(t => t.type === 'Expense') || searchQuery || categoryFilter !== 'All' || paymentModeFilter !== 'All' || period
+                ? <><h4>No matches</h4><button className="bf-btn" onClick={() => {
+                  setSearchQuery(''); setCategoryFilter('All'); setPaymentModeFilter('All'); reset();
+                }}>Show all expenses</button></>
+                : <p className="text-sm">Record a purchase to start your history.</p>}
             </div>
           </div>
         ) : (

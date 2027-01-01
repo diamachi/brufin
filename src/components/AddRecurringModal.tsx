@@ -1,8 +1,9 @@
 /**
  * Collects recurring bill details, derives monthly equivalents, and submits the validated schedule to its parent.
  */
+import { useModalDialog } from '../hooks/useModalDialog';
 import { instalment } from '../utils/financeMath';
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Check, Calculator, CalendarClock, Repeat } from 'lucide-react';
 import { RecurringPayment, CreditCard, PaymentMethodItem } from '../types';
@@ -11,7 +12,6 @@ import { formatINR, getCurrentMonthKey } from '../utils/dateUtils';
 
 interface Props {
   defaultMonth?: string;
-  isOpen: boolean;
   onClose: () => void;
   onSave: (payment: RecurringPayment) => Promise<boolean>;
   initialData?: RecurringPayment | null;
@@ -22,7 +22,6 @@ interface Props {
 
 export const AddRecurringModal: React.FC<Props> = ({
   defaultMonth = getCurrentMonthKey(),
-  isOpen,
   onClose,
   onSave,
   initialData,
@@ -42,39 +41,16 @@ export const AddRecurringModal: React.FC<Props> = ({
   const [totalAmount, setTotalAmount] = useState(initialData?.totalAmount ? initialData.totalAmount.toString() : '');
   const [durationMonths, setDurationMonths] = useState(initialData?.durationMonths ? initialData.durationMonths.toString() : '6');
   const [isOngoing, setIsOngoing] = useState(!initialData?.durationMonths);
-  const [paymentMode, setPaymentMode] = useState(initialData?.paymentMode || 'UPI');
+  const [paymentMode, setPaymentMode] = useState(() => initialData?.paymentMode ||
+    paymentMethods.find(m => m.name === 'UPI')?.name || paymentMethods[0]?.name || 'UPI');
   const [dueDay, setDueDay] = useState(initialData?.dueDay ? initialData.dueDay.toString() : '5');
+  const [busy, wait] = useState(false);
+  const dialog = useModalDialog<HTMLDivElement>(true, () => { if (!busy) onClose(); });
   const [error, setError] = useState('');
 
-  const [startMonth, setStartMonth] = useState(defaultMonth);
-  // Sync when initialData changes
-  useEffect(() => {
-    setStartMonth(initialData?.startMonth || defaultMonth);
-    if (initialData) {
-      setName(initialData.name || '');
-      setCategory(initialData.category || defaultCategory);
-      setMonthlyAmount(initialData.amount ? initialData.amount.toString() : '');
-      setTotalAmount(initialData.totalAmount ? initialData.totalAmount.toString() : '');
-      setDurationMonths(initialData.durationMonths ? initialData.durationMonths.toString() : '6');
-      setIsOngoing(!initialData.durationMonths);
-      setPaymentMode(initialData.paymentMode || 'UPI');
-      setDueDay(initialData.dueDay ? initialData.dueDay.toString() : '5');
-      setBillingMode(initialData.billingType || (initialData.totalAmount ? 'total_split' : 'monthly'));
-    } else {
-      setName('');
-      setCategory(defaultCategory);
-      setMonthlyAmount('');
-      setTotalAmount('');
-      setDurationMonths('6');
-      setIsOngoing(true);
-      setPaymentMode('UPI');
-      setDueDay('5');
-      setBillingMode('monthly');
-      setError('');
-    }
-  }, [initialData, isOpen, defaultCategory, defaultMonth]);
+  const [startMonth, setStartMonth] = useState(initialData ? initialData.startMonth ?? '' : defaultMonth);
 
-  const paymentModes = useMemo(() => getPaymentModes(creditCards, paymentMethods), [creditCards, paymentMethods]);
+  const paymentModes = useMemo(() => getPaymentModes(creditCards.filter(c => !c.archived), paymentMethods), [creditCards, paymentMethods]);
   const categoryOptions = useMemo(() => {
     const options = getCategoryOptions('Expense', expenseCategories);
     return initialData && !options.some((item) => item.name === category)
@@ -92,7 +68,6 @@ export const AddRecurringModal: React.FC<Props> = ({
     return mos > 0 ? instalment(tot, mos, 0) : 0;
   }, [billingMode, monthlyAmount, totalAmount, durationMonths]);
 
-  if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,43 +118,48 @@ export const AddRecurringModal: React.FC<Props> = ({
       }
     }
 
-    if (!(await onSave({
-      id: initialData?.id || `rec_${Date.now()}`,
-      name: name.trim(),
-      category,
-      amount: finalMonthly,
-      totalAmount: finalTotal,
-      durationMonths: finalMonths,
-      billingType: billingMode,
-      startMonth,
-      validTill: validityText,
-      frequency: 'Monthly',
-      paymentMode,
-      dueDay: parseInt(dueDay) || 5,
-    }))) return;
-
-    onClose();
+    if (busy) return;
+    wait(true);
+    try {
+      const saved = await onSave({
+        ...initialData,
+        id: initialData?.id || `rec_${Date.now()}`,
+        name: name.trim(),
+        category,
+        amount: finalMonthly,
+        totalAmount: finalTotal,
+        durationMonths: finalMonths,
+        billingType: billingMode,
+        startMonth: startMonth || undefined,
+        validTill: validityText,
+        frequency: 'Monthly',
+        paymentMode,
+        dueDay: parseInt(dueDay) || 5,
+      });
+      if (saved) onClose();
+      else setError('Bill not saved. Check storage or reopen the latest bill to retry.');
+    } finally { wait(false); }
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 p-4 flex items-center justify-center animate-fadeIn">
-      <div 
-        className="w-full max-w-md bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-3xl shadow-2xl p-5 space-y-4 max-h-[88vh] overflow-y-auto my-auto"
+    <div className="bf-bill fixed inset-0 z-50 overflow-y-auto bg-black/75 p-3 sm:p-4 flex items-center justify-center animate-fadeIn">
+      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="bill-title" tabIndex={-1}
+        className="w-full max-w-md bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-3xl shadow-2xl p-3 sm:p-4 space-y-3 max-h-[88dvh] overflow-y-auto my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--brufin-line)] dark:border-[var(--brufin-line)] pb-3">
           <div>
-            <h3 className="text-sm font-bold text-[var(--brufin-accent-deep)] dark:text-[var(--brufin-accent-ink)] flex items-center gap-1.5">
+            <h3 id="bill-title" className="text-sm font-bold text-[var(--brufin-accent-deep)] dark:text-[var(--brufin-accent-ink)] flex items-center gap-1.5">
               <CalendarClock className="w-4 h-4 text-[var(--brufin-accent-ink)]" />
-              <span>{initialData ? 'Edit Recurring Bill' : 'Add Monthly Recurring Bill'}</span>
+              <span>{initialData ? 'Edit recurring bill' : 'Add recurring bill'}</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Shows as a one-tap card at the start of each month
+              {initialData ? 'Changes apply to unposted bills. Recorded expenses stay unchanged.' : 'Record the payment from Expenses each month.'}
             </p>
           </div>
           <button
-            onClick={onClose}
+            disabled={busy} aria-label="Close bill editor" onClick={onClose}
             className="p-1 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[var(--brufin-hover-dark)]"
           >
             <X className="w-5 h-5" />
@@ -208,7 +188,7 @@ export const AddRecurringModal: React.FC<Props> = ({
               }`}
             >
               <Repeat className="w-3.5 h-3.5" />
-              <span>Fixed / Monthly</span>
+              <span>Monthly</span>
             </button>
             <button
               type="button"
@@ -220,7 +200,7 @@ export const AddRecurringModal: React.FC<Props> = ({
               }`}
             >
               <Calculator className="w-3.5 h-3.5" />
-              <span>Total & Months</span>
+              <span>Split over months</span>
             </button>
           </div>
         </div>
@@ -234,7 +214,7 @@ export const AddRecurringModal: React.FC<Props> = ({
             <input
               type="text"
               placeholder="e.g. Rent or internet bill"
-              value={name}
+              aria-label="Bill name" value={name}
               onChange={(e) => {
                 setName(e.target.value);
                 setError('');
@@ -256,7 +236,7 @@ export const AddRecurringModal: React.FC<Props> = ({
                   <input
                     type="number"
                     step="0.01" min="0.01" placeholder="1500"
-                    value={monthlyAmount}
+                    aria-label="Monthly amount" value={monthlyAmount}
                     onChange={(e) => {
                       setMonthlyAmount(e.target.value);
                       setError('');
@@ -269,7 +249,7 @@ export const AddRecurringModal: React.FC<Props> = ({
 
               {/* Duration: Ongoing vs Months */}
               <div className="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-[var(--brufin-surface-alt)] rounded-xl border border-[var(--brufin-line)]/50 dark:border-[var(--brufin-line)]">
-                <div className="flex items-center space-x-2">
+                <div className="flex items-center gap-3">
                   <input
                     type="checkbox"
                     id="ongoing-check"
@@ -278,7 +258,7 @@ export const AddRecurringModal: React.FC<Props> = ({
                     className="w-4 h-4 rounded text-[var(--brufin-accent-ink)] focus:ring-[var(--brufin-accent-ink)] border-[var(--brufin-line)]"
                   />
                   <label htmlFor="ongoing-check" className="text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
-                    Ongoing indefinite bill (no end date)
+                    Ongoing (no end date)
                   </label>
                 </div>
                 {!isOngoing && (
@@ -353,40 +333,22 @@ export const AddRecurringModal: React.FC<Props> = ({
 
           <label className="block text-xs font-semibold">First payment month
             <input className="mt-1.5 block w-full min-w-0 rounded-xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] p-3"
-              type="month" required pattern="[0-9]{4}-(0[1-9]|1[0-2])" placeholder="YYYY-MM"
+              type="month" required={!initialData || !!initialData.startMonth || !isOngoing || billingMode === 'total_split'} pattern="[0-9]{4}-(0[1-9]|1[0-2])" placeholder="YYYY-MM"
               value={startMonth} onChange={e=>setStartMonth(e.target.value)}/>
+            {initialData && !initialData.startMonth && !startMonth && <small>Leave blank to keep the existing open start date.</small>}
           </label>
           {/* Due Day & Payment Mode */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                 Due Day of Month
               </label>
-              <input
-                type="number"
-                min="1"
-                max="31"
-                placeholder="5"
-                value={dueDay}
-                onChange={(e) => setDueDay(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white font-bold focus:outline-none"
-              />
-              <div className="flex gap-1 mt-1">
-                {[1, 5, 10, 15, 25].map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => setDueDay(d.toString())}
-                    className={`rounded border px-2 py-1 text-xs font-bold transition-colors cursor-pointer ${
-                      dueDay === d.toString()
-                        ? 'brufin-selected'
-                        : 'border-transparent bg-[var(--brufin-surface-alt)] text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    {d}th
-                  </button>
+              <select aria-label="Due day of month" required value={dueDay}
+                onChange={e => setDueDay(e.target.value)}>
+                {Array.from({ length: 31 }, (_, i) => (
+                  <option key={i + 1} value={i + 1}>{i + 1}</option>
                 ))}
-              </div>
+              </select>
             </div>
 
             <div>
@@ -394,10 +356,10 @@ export const AddRecurringModal: React.FC<Props> = ({
                 Payment Mode
               </label>
               <select
-                value={paymentMode}
+                aria-label="Payment method" value={paymentMode}
                 onChange={(e) => setPaymentMode(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-white font-medium focus:outline-none"
               >
+                {!paymentModes.some(m => m.name === paymentMode) && <option value={paymentMode}>{paymentMode} (previous)</option>}
                 {paymentModes.map((pm) => (
                   <option key={pm.name} value={pm.name}>{pm.name}</option>
                 ))}
@@ -411,9 +373,8 @@ export const AddRecurringModal: React.FC<Props> = ({
               Category
             </label>
             <select
-              value={category}
+              aria-label="Bill category" value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-white font-medium focus:outline-none"
             >
               {categoryOptions.map((c) => (
                 <option key={c.name} value={c.name}>{c.name}</option>
@@ -425,10 +386,10 @@ export const AddRecurringModal: React.FC<Props> = ({
           <div className="p-3 rounded-2xl bg-amber-50/60 dark:bg-[var(--brufin-surface-alt)]/60 border border-amber-200/60 dark:border-[var(--brufin-line)] flex items-center justify-between">
             <div className="break-words pr-2">
               <span className="text-xs text-amber-800 dark:text-[var(--brufin-accent-ink)] font-bold uppercase block tracking-wider">
-                Monthly Card Preview
+                Monthly bill
               </span>
               <p className="text-xs font-bold text-slate-800 dark:text-slate-200 break-words">
-                {name || 'Bill Name'} • Due on {dueDay || '5'}th
+                {name || 'Bill Name'} • Due day {dueDay}
               </p>
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 Via {paymentMode} • {category}
@@ -443,20 +404,20 @@ export const AddRecurringModal: React.FC<Props> = ({
           </div>
 
           {/* Actions */}
-          <div className="pt-2 flex justify-end gap-2">
+          <div className="sticky bottom-0 bg-[var(--brufin-surface)] py-2 flex justify-end gap-2">
             <button
               type="button"
-              onClick={onClose}
+              disabled={busy} onClick={onClose}
               className="px-4 py-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-800 text-xs font-semibold cursor-pointer"
             >
               Cancel
             </button>
             <button
-              type="submit"
+              disabled={busy} type="submit"
               className="px-5 py-2.5 rounded-xl bg-[var(--brufin-accent-bg)] hover:bg-[var(--brufin-accent-bg-hover)] text-white text-xs font-black shadow-md flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
             >
               <Check className="w-4 h-4 stroke-[3]" />
-              <span>{initialData ? 'Update Bill' : 'Save Recurring Bill'}</span>
+              <span>{initialData ? 'Save changes' : 'Save bill'}</span>
             </button>
           </div>
         </form>
