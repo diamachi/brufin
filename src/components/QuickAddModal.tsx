@@ -4,21 +4,22 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Check, RotateCcw, Plus, Calculator } from 'lucide-react';
-import { Transaction, TransactionType, CreditCard, PaymentMethodItem } from '../types';
+import { Transaction, TransactionType, PaymentMethodItem } from '../types';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, getCategoryMeta, getCategoryOptions, getPaymentModes, getThemedCategoryColor } from '../utils/categories';
 import { calculateAmount, favourites, signature } from '../utils/entries';
 import { formatINR, getTodayDateString, getCurrentTimestampString } from '../utils/dateUtils';
 import { CategoryIcon } from './CategoryIcon';
 import { useModalDialog } from '../hooks/useModalDialog';
 
-interface Props {
+import { CardEditor, type CardActions } from './CardEditor';
+
+interface Props extends CardActions {
   rows: Transaction[];
   isOpen: boolean;
   onClose: () => void;
   onSave: (transaction: Omit<Transaction, 'id'>, copy?: boolean) => Promise<boolean>;
   recentDescriptions?: Record<TransactionType, string[]>;
   initialData?: Transaction | null;
-  creditCards?: CreditCard[];
   paymentMethods?: PaymentMethodItem[];
   expenseCategories?: string[];
   incomeCategories?: string[];
@@ -33,7 +34,7 @@ export const QuickAddModal: React.FC<Props> = ({
   onSave,
   recentDescriptions: suggestions,
   initialData = null,
-  creditCards = [],
+  creditCards, plans, onUpdateCreditCards,
   paymentMethods = [],
   expenseCategories,
   incomeCategories,
@@ -61,7 +62,8 @@ export const QuickAddModal: React.FC<Props> = ({
   const [paymentCreateError, setPaymentCreateError] = useState('');
   const [isCreatingPaymentMethod, setIsCreatingPaymentMethod] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useModalDialog<HTMLDivElement>(isOpen, onClose, { initialFocusRef: amountRef });
+  const [addingCard, setAddingCard] = useState(false);
+  const dialogRef = useModalDialog<HTMLDivElement>(isOpen && !addingCard, onClose, { initialFocusRef: amountRef });
 
   const paymentModes = useMemo(() => getPaymentModes(creditCards, paymentMethods), [creditCards, paymentMethods]);
   const categories = useMemo(
@@ -81,6 +83,7 @@ export const QuickAddModal: React.FC<Props> = ({
     : categories;
 
   useEffect(() => {
+    setAddingCard(false);
     setCopying(false);
     showCalculator(false);
     if (initialData) {
@@ -224,6 +227,13 @@ export const QuickAddModal: React.FC<Props> = ({
   };
 
   if (!isOpen) return null;
+  if (addingCard) return <CardEditor plans={plans} creditCards={creditCards}
+    onUpdateCreditCards={onUpdateCreditCards} onClose={() => setAddingCard(false)}
+    onAdded={card => {
+      setPaymentMode(card.name);
+      setCustomPaymentMode('');
+      setShowNewPaymentMethod(false);
+    }} />;
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 transition-all animate-fadeIn" onClick={onClose}>
@@ -463,9 +473,34 @@ export const QuickAddModal: React.FC<Props> = ({
           </div>
 
           <details className="bf-choice">
-            <summary><span id="quick-add-payment-label">Payment</span><b>{paymentMode==='Other' && customPaymentMode || paymentMode}</b></summary>
+            <summary><span id="quick-add-payment-label">{type === 'Expense' ? 'Payment & cards' : 'Payment'}</span><b>{paymentMode==='Other' && customPaymentMode || paymentMode}</b></summary>
+            {type === 'Expense' && (
+              <div role="group" aria-label="Credit cards" className="mb-3 space-y-2 border-b border-[var(--brufin-line)] pb-3">
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="text-xs">Credit cards</strong>
+                  <button type="button" onClick={() => setAddingCard(true)}
+                    className="flex min-h-11 items-center gap-1 text-xs font-semibold text-[var(--brufin-accent-ink)]">
+                    <Plus size={15}/> Add credit card
+                  </button>
+                </div>
+                {creditCards.length === 0 && <p className="text-xs">Add a card here or in Settings → Credit cards. It will appear here for future expenses.</p>}
+                <div className="flex flex-wrap gap-1.5">
+                  {paymentModes.filter(pm => 'cardId' in pm).map(pm => (
+                    <button key={pm.id} type="button" aria-pressed={paymentMode === pm.name}
+                      className={`flex min-h-11 max-w-full items-center gap-2 rounded-xl border px-3 text-xs ${paymentMode === pm.name ? 'brufin-selected font-bold' : 'border-[var(--brufin-line)]'}`}
+                      onClick={event => {
+                        setPaymentMode(pm.name);
+                        event.currentTarget.closest('details')!.open = false;
+                      }}>
+                      <CategoryIcon name={pm.icon} className="h-4 w-4 shrink-0" />
+                      <span className="min-w-0 break-words">{pm.name.replace('Credit Card - ', '')}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div role="group" aria-labelledby="quick-add-payment-label" className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
-              {paymentModes.map((pm) => {
+              {paymentModes.filter(pm => type !== 'Expense' || !('cardId' in pm)).map((pm) => {
                 const isSelected = paymentMode === pm.name;
                 return (
                   <button

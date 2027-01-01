@@ -869,7 +869,7 @@ export const App: React.FC = () => {
       </div>
 
       {/* Modals */}
-      <QuickAddModal rows={transactions}
+      <QuickAddModal rows={transactions} plans={plans} onUpdateCreditCards={handleUpdateCreditCards}
         isOpen={isQuickAddOpen}
         onClose={() => {
           setIsQuickAddOpen(false);
@@ -897,6 +897,7 @@ export const App: React.FC = () => {
       />
 
       {isSettingsOpen && <React.Suspense fallback={null}><SettingsModal
+        plans={plans} creditCards={creditCards} onUpdateCreditCards={handleUpdateCreditCards}
         update={update}
         backups={backups}
         isOpen={isSettingsOpen}

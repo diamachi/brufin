@@ -56,6 +56,7 @@ const HELP_DATA: Record<string, PageHelpInfo> = {
     ],
     howToUse: [
       'Tap the center (+) button at the bottom of the screen to add an expense.',
+      'Open Payment & cards to select a saved credit card or add one without leaving your expense.',
       'Tap any expense card to view or edit details.',
       'Check off recurring bills at the beginning of each month with "Post All".',
     ],
@@ -71,7 +72,7 @@ const HELP_DATA: Record<string, PageHelpInfo> = {
       'Shows the billing cycle and expenses recorded for the selected card.',
     ],
     howToUse: [
-      'Tap “Add credit card” to set up a card. Saved cards become payment options for new expenses.',
+      'Add a card here or in Settings → Credit cards. Choose it under Payment & cards when recording an expense.',
       'Swipe the card, use the arrows or select a card from the list.',
       'Use the pencil to change the outline colour, credit limit or statement day. App theme follows your appearance settings.',
     ],

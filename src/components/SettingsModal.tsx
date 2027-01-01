@@ -41,7 +41,9 @@ import type { Backups } from '../hooks/useBackups';
 import { UpdateSettings } from './WebUpdates';
 import type { WebUpdate } from '../hooks/useWebUpdate';
 
-interface Props {
+import { CardEditor, type CardActions } from './CardEditor';
+
+interface Props extends CardActions {
   update: WebUpdate;
   backups: Backups;
   isOpen: boolean;
@@ -87,16 +89,18 @@ const METHOD_ICON_OPTIONS = [
   { label: 'Other', icon: 'HelpCircle', type: 'other' as const },
 ];
 
-type SettingsSection = 'general' | 'budget' | 'payment' | 'data';
+type SettingsSection = 'general' | 'budget' | 'payment' | 'cards' | 'data';
 
 const SECTION_TABS: { id: SettingsSection; label: string }[] = [
   { id: 'general', label: 'General' },
+  { id: 'cards', label: 'Credit cards' },
   { id: 'budget', label: 'Budget & categories' },
   { id: 'payment', label: 'Payment & bills' },
   ...(browserDemoOnly ? [] : [{ id: 'data' as const, label: 'Data' }]),
 ];
 
 export const SettingsModal: React.FC<Props> = ({
+  plans, creditCards, onUpdateCreditCards,
   update,
   backups,
   isOpen,
@@ -142,7 +146,8 @@ export const SettingsModal: React.FC<Props> = ({
   const contentRef = useRef<HTMLDivElement>(null);
   const pendingScrollRef = useRef<string | null>(null);
   const [undoScale, setUndoScale] = useState<number | null>(null);
-  const dialogRef = useModalDialog<HTMLDivElement>(isOpen, onClose);
+  const [editor, setEditor] = useState<CardActions['creditCards'][number] | 'new' | null>(null);
+  const dialogRef = useModalDialog<HTMLDivElement>(isOpen && !editor, onClose);
 
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
@@ -342,6 +347,9 @@ export const SettingsModal: React.FC<Props> = ({
   };
 
   if (!isOpen) return null;
+  if (editor) return <CardEditor plans={plans} creditCards={creditCards}
+    onUpdateCreditCards={onUpdateCreditCards} editingCard={editor === 'new' ? undefined : editor}
+    onClose={() => setEditor(null)} />;
 
   return createPortal(
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 p-4 flex items-center justify-center animate-fadeIn" onClick={onClose}>
@@ -376,7 +384,7 @@ export const SettingsModal: React.FC<Props> = ({
             role="tablist"
             aria-label="Settings sections"
             onKeyDown={handleTabKeyDown}
-            className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] p-1.5 sm:flex sm:gap-1 sm:overflow-x-auto scrollbar-none"
+            className="grid grid-cols-2 gap-1 rounded-2xl border border-[var(--brufin-line)] bg-[var(--brufin-surface-alt)] p-1.5 "
           >
             {SECTION_TABS.map((tab) => (
               <button
@@ -388,7 +396,7 @@ export const SettingsModal: React.FC<Props> = ({
                 aria-controls={`settings-panel-${tab.id}`}
                 tabIndex={activeSection === tab.id ? 0 : -1}
                 onClick={() => goToSection(tab.id)}
-                className={`inline-flex min-h-11 items-center justify-center rounded-xl border px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer sm:min-h-10 sm:py-1.5 ${
+                className={`${tab.id === 'data' ? 'col-span-2' : ''} inline-flex min-h-10 items-center justify-center rounded-xl border px-1 py-1 text-xs font-semibold transition-colors cursor-pointer sm:min-h-10 sm:py-1.5 ${
                   activeSection === tab.id
                     ? 'brufin-selected font-bold'
                     : 'border-transparent text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-[var(--brufin-hover-dark)]'
@@ -476,7 +484,7 @@ export const SettingsModal: React.FC<Props> = ({
                     <span className="min-w-0 flex-1">
                       <span className="block text-xs font-bold text-slate-800 dark:text-slate-200">Payment methods</span>
                       <span className="block text-xs text-slate-500 dark:text-slate-400">
-                        {paymentMethods.length} available · UPI, cards, cash, or your own channel
+                        {paymentMethods.length} available · UPI, debit cards, cash, or your own channel
                       </span>
                     </span>
                     <ChevronRight className="hidden h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 sm:block" />
@@ -837,6 +845,34 @@ export const SettingsModal: React.FC<Props> = ({
             </>
           )}
 
+          {activeSection === 'cards' && (
+            <section className="bf-panel space-y-3">
+              <h3 className="font-bold">Credit cards</h3>
+              <p className="text-sm text-slate-600 dark:text-[var(--brufin-muted-on-dark)]">
+                When adding an expense, open <strong>Payment & cards → Credit cards</strong> and choose the card by nickname.
+              </p>
+              <button type="button" className="bf-btn flex min-h-11 w-full items-center justify-center gap-2"
+                onClick={() => setEditor('new')}>
+                <Plus size={16} /> Add credit card
+              </button>
+              <ul className="divide-y divide-[var(--brufin-line)]">
+                {creditCards.map(card => (
+                  <li key={card.id}>
+                    <button type="button" onClick={() => setEditor(card)}
+                      className="flex min-h-11 w-full items-center gap-3 py-3 text-left">
+                      <CreditCard size={19} className="shrink-0 text-[var(--brufin-accent-ink)]" />
+                      <span className="min-w-0 flex-1 break-words">
+                        <strong className="block text-sm">{card.shortName}</strong>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">{card.bank} · •••• {card.last4}</span>
+                      </span>
+                      <span className="text-xs font-semibold text-[var(--brufin-accent-ink)]">Edit</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {activeSection === 'payment' && (
             <>
               {/* Manage Pre-Existing Payment Methods */}
@@ -847,7 +883,7 @@ export const SettingsModal: React.FC<Props> = ({
                       Payment Methods
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      UPI, cash, Sodexo, or any channel you use. Credit cards are managed in the Cards tab.
+                      UPI, cash, Sodexo, or any channel you use. <button type="button" className="font-semibold underline" onClick={() => goToSection('cards')}>Manage credit cards</button>
                     </p>
                   </div>
                   <button
