@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Database, HardDrive, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CreditCard, Database, HardDrive, ShieldCheck } from 'lucide-react';
 import { useModalDialog } from '../hooks/useModalDialog';
 
 interface Props {
@@ -61,8 +61,18 @@ export const OnboardingModal: React.FC<Props> = ({
             </button>
           </div>
 
-        <p className="text-center text-xs leading-relaxed text-slate-400 dark:text-slate-500">
-          After you choose, a short guided tour will point out the essentials, including where to add your own categories and payment methods. You can skip it anytime.
+        <aside className="flex items-start gap-3 rounded-2xl bg-[var(--brufin-surface-alt)] p-3 text-sm leading-relaxed">
+          <CreditCard aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[var(--brufin-accent-ink)]" />
+          <div>
+            <h3 className="font-bold">Pay by credit card?</h3>
+            <p className="mt-1 text-slate-600 dark:text-slate-300">
+              Add a card in <strong>Settings → Credit cards</strong>. When you enter an expense,
+              open <strong>Payment &amp; cards</strong> to choose it by nickname or add one on the spot.
+            </p>
+          </div>
+        </aside>
+        <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+          A short tour follows. You can skip it anytime.
         </p>
 
         <div className="flex items-center justify-center gap-2 border-t border-[var(--brufin-line)]/70 pt-3 text-xs text-slate-400 dark:border-[var(--brufin-line)] dark:text-slate-500">
