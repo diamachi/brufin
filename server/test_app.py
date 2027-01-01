@@ -142,7 +142,7 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual({d["platform"] for d in devices["devices"]}, {"android", "ios", "web"})
         self.assertEqual(self.call_api("/api/devices", token="")[0], 401)
 
-    def test_server_only_and_web_mode_routes(self):
+    def test_server_and_web_modes_keep_dashboard_and_console_available(self):
         web = app.DATA_DIR / "web"
         console = app.DATA_DIR / "console"
         for folder, body in ((web, "Finance app"), (console, "Sync console")):
@@ -156,14 +156,13 @@ class SnapshotTest(unittest.TestCase):
         with patch.multiple(app, MODE="server", WEB_DIR=web, CONSOLE_DIR=console):
             handler.wfile = io.BytesIO()
             handler.serve_ui("/")
-            handler.send_response.assert_called_with(302)
-            handler.send_header.assert_any_call("Location", "/server/")
+            self.assertEqual(handler.wfile.getvalue(), b"Finance app")
+            handler.wfile = io.BytesIO()
             handler.serve_ui("/server/")
             self.assertEqual(handler.wfile.getvalue(), b"Sync console")
             handler.serve_ui("/assets/web.js")
-            handler.send_error.assert_called_with(404)
+            self.assertEqual(handler.wfile.getvalue(), b"Finance app")
             handler.serve_ui("/server/../web/index.html")
-            handler.send_error.assert_called_with(404)
             status, health = self.call_api("/api/health", token="")
             self.assertEqual(status, 200)
             self.assertEqual(health["mode"], "server")
