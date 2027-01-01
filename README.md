@@ -12,7 +12,6 @@
 BruFin helps you track day-to-day spending and keep an eye on your wider financial picture. At startup, choose demo data, a standalone local database, or a self-hosted homelab server. In server mode, browser and Android clients share one data store and queue offline edits until the server is reachable again.
 
 <p align="center">
-  <a href="#screenshots">Screenshots</a> ·
   <a href="#features">Features</a> ·
   <a href="#privacy--data-storage">Privacy &amp; storage</a> ·
   <a href="#get-brufin">Get BruFin</a> ·
@@ -21,38 +20,7 @@ BruFin helps you track day-to-day spending and keep an eye on your wider financi
   <a href="#development">Development</a>
 </p>
 
-## Screenshots
-
-All screenshots use BruFin's built-in sample data, which you can load from the first-run screen. The layout adapts from a single-column phone view to a full desktop workspace.
-
-### Dashboard
-
-<div align="center">
-  <img src="screenshots/desktop-dashboard-light.png" alt="BruFin dashboard in light theme" width="49%" />
-  <img src="screenshots/desktop-dashboard-dark.png" alt="BruFin dashboard in dark theme" width="49%" />
-</div>
-
-<p align="center"><sub>Monthly budget, spending, balances, cards, and loans at a glance · Light and dark themes</sub></p>
-
-### Track, plan, and manage
-
-<div align="center">
-  <img src="screenshots/desktop-expenses.png" alt="Expense list with recurring bills" width="49%" />
-  <img src="screenshots/desktop-balances.png" alt="Monthly balance history" width="49%" />
-  <img src="screenshots/desktop-cards.png" alt="Credit card limits and card-linked spending" width="49%" />
-  <img src="screenshots/desktop-investments.png" alt="Investments and loan payoff planning" width="49%" />
-  <img src="screenshots/desktop-add-transaction.png" alt="Add transaction dialog" width="49%" />
-  <img src="screenshots/desktop-settings.png" alt="Settings with general, budget, payment and bills, and sync tabs" width="49%" />
-</div>
-
-### Mobile
-
-<div align="center">
-  <img src="screenshots/dashboard-light.png" alt="BruFin mobile dashboard in light theme" width="32%" />
-  <img src="screenshots/dashboard-dark.png" alt="BruFin mobile dashboard in dark theme" width="32%" />
-</div>
-
-<p align="center"><sub>The same dashboard on a phone, with bottom navigation and a "More" sheet for secondary views</sub></p>
+**Website:** [diamachi.github.io/brufin](https://diamachi.github.io/brufin/)
 
 ## Features
 
@@ -285,7 +253,7 @@ src/
 server/app.py              Self-hosted Python/SQLite API and static web host
 android/                   Capacitor Android project
 public/                    App icon and web manifest
-screenshots/               README screenshots (desktop views and mobile dashboard)
+
 ```
 
 ### Where to make a change
