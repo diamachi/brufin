@@ -1,0 +1,40 @@
+name: Mobile web review
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build && VITE_HOSTED_DEMO_ONLY=true npm run build -- --outDir hosted
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - run: cd baseline && npm ci && npm run build
+      - run: npm install --prefix "$RUNNER_TEMP/review" playwright@1.56.1 && "$RUNNER_TEMP/review/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Record synthetic ledger flows
+        run: |
+          cp scripts/review.mjs "$RUNNER_TEMP/review/"
+          python3 -m http.server 8100 --bind 127.0.0.1 --directory baseline/dist &
+          python3 -m http.server 8101 --bind 127.0.0.1 --directory dist &
+          python3 -m http.server 8102 --bind 127.0.0.1 --directory hosted &
+          node "$RUNNER_TEMP/review/review.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-review
+          path: review/
+          retention-days: 14
