@@ -39,6 +39,7 @@ jobs:
               }, theme);
               await page.goto('http://127.0.0.1:8123');
               await page.getByRole('button',{name:/Explore demo/}).click();
+              await page.locator('#onboarding-title').waitFor({state:'hidden'});
               await page.getByText('Sample records loaded.',{exact:true}).waitFor({state:'hidden'});
               const shot = async (name, selector) => {
                 await page.locator(selector).first().waitFor();
@@ -47,7 +48,7 @@ jobs:
                 await page.waitForTimeout(1000);
                 const palette = await page.evaluate(() => {
                   const root = document.documentElement;
-                  return [root.dataset.palette,root.classList.contains('dark'),getComputedStyle(root).getPropertyValue('--brufin-canvas').trim()];
+                  return [root.dataset.palette,root.classList.contains('dark'),getComputedStyle(root).getPropertyValue('--brufin-canvas').trim().toUpperCase()];
                 });
                 assert.deepEqual(palette,['standard',theme==='dark',theme==='dark'?'#151312':'#F1E6D9']);
                 const png = await page.screenshot({path:'output/'+name+'.png',animations:'disabled',caret:'hide'});
