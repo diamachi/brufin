@@ -30,11 +30,11 @@ jobs:
         run: |
           docker build -t brufin-test .
           docker run -d --name brufin-server -p 127.0.0.1:8780:8080 brufin-test
-          trap 'docker rm -f brufin-server brufin-web || true' EXIT
-          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8780/api/health | python -c 'import json,sys; d=json.load(sys.stdin); assert d["mode"]=="server"; assert d["version"]==json.load(open("package.json"))["version"]'
+          trap 'docker logs brufin-server || true; docker logs brufin-web || true; docker rm -f brufin-server brufin-web || true' EXIT
+          curl --max-time 5 --retry 15 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:8780/api/health | python -c 'import json,sys; d=json.load(sys.stdin); assert d["mode"]=="server"; assert d["version"]==json.load(open("package.json"))["version"]'
           curl -fsSL http://127.0.0.1:8780/ | grep -q 'BruFin Server'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8780/assets/example.js)" = 404
           docker run -d --name brufin-web -e BRUFIN_MODE=web -p 127.0.0.1:8781:8080 brufin-test
-          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8781/api/health | python -c 'import json,sys; assert json.load(sys.stdin)["mode"]=="web"'
+          curl --max-time 5 --retry 15 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:8781/api/health | python -c 'import json,sys; assert json.load(sys.stdin)["mode"]=="web"'
           curl -fsS http://127.0.0.1:8781/ | grep -q 'id="root"'
           curl -fsS http://127.0.0.1:8781/server/ | grep -q 'BruFin Server'

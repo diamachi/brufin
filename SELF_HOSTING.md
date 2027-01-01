@@ -112,7 +112,7 @@ The installed iPhone PWA and hosted web app run on HTTPS. Browsers normally bloc
 
 1. Install and sign in to Tailscale on the Docker host (or run a private HTTPS proxy on a Tailscale node that can reach BruFin). Enable MagicDNS and HTTPS certificates in your tailnet if prompted.
 2. On the Docker host, expose BruFin privately to Tailscale with `sudo tailscale serve --bg 8780` (replace the port if you changed it). Serve proxies the local port and provisions an HTTPS certificate for a `*.ts.net` address. Do not use Funnel for private finance data.
-3. Connect the iPhone, Android phone and any web client to the same tailnet. Make sure access rules allow the service. Open the HTTPS address reported by Tailscale, unlock the console, and generate invitations using that HTTPS origin.
+3. Connect the iPhone, Android phone and any web client to the same tailnet. Make sure access rules allow the service. If the browser requests permission to access your private network, allow it only for the trusted BruFin app. Open the HTTPS address reported by Tailscale, unlock the console, and generate invitations using that HTTPS origin.
 4. On iPhone install BruFin from Safari, open it from the Home Screen and paste the invitation under Settings → Sync & data. Choose **Use server data** for an existing workspace.
 
 A router acting only as a Tailscale subnet router can make the Docker host's LAN IP reachable but does not itself give that IP a trusted HTTPS certificate. Tailscale Serve should run on the service host or on a proxy node with a local proxy to the service. [Tailscale Serve documentation](https://tailscale.com/docs/features/tailscale-serve).
