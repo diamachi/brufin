@@ -14,9 +14,22 @@ permissions:
 jobs:
   build-debug-apk:
     runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.release.outputs.tag }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Identify a version tag or the v0.9.8 release merge
+        id: release
+        if: github.event_name == 'push'
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF" == refs/heads/main && "$(git log -1 --format=%s)" == "Release BruFin v0.9.8 (#2)" ]]; then
+            test "$(node -p 'require("./package.json").version')" = 0.9.8
+            echo "tag=v0.9.8" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -50,7 +63,7 @@ jobs:
         working-directory: android
 
       - name: Prepare stable release signing key
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: steps.release.outputs.tag != ''
         env:
           BRUFIN_RELEASE_KEYSTORE_BASE64: ${{ secrets.BRUFIN_SIGNING_KEYSTORE_BASE64 }}
         run: |
@@ -63,7 +76,7 @@ jobs:
           echo "BRUFIN_RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/brufin-release.p12" >> "$GITHUB_ENV"
 
       - name: Build signed release APK
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: steps.release.outputs.tag != ''
         env:
           BRUFIN_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.BRUFIN_SIGNING_STORE_PASSWORD }}
           BRUFIN_RELEASE_KEY_ALIAS: ${{ secrets.BRUFIN_SIGNING_KEY_ALIAS }}
@@ -76,6 +89,25 @@ jobs:
           ./gradlew --no-daemon assembleRelease
         working-directory: android
 
+      - name: Verify signed APK and update compatibility
+        if: steps.release.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          "$tools/apksigner" verify --print-certs "$apk"
+          if [[ "$RELEASE_TAG" == v0.9.8 ]]; then
+            gh release download v0.9.7 --pattern app-release.apk --dir "$RUNNER_TEMP/previous"
+            previous="$RUNNER_TEMP/previous/app-release.apk"
+            cert() { "$tools/apksigner" verify --print-certs "$1" | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}'; }
+            test -n "$(cert "$apk")"
+            test "$(cert "$apk")" = "$(cert "$previous")"
+            "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/metadata"
+            grep -F "package: name='com.diamachi.brufin' versionCode='26' versionName='0.9.8'" "$RUNNER_TEMP/metadata"
+          fi
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -85,7 +117,7 @@ jobs:
           retention-days: 14
 
       - name: Upload signed release APK
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: steps.release.outputs.tag != ''
         uses: actions/upload-artifact@v4
         with:
           name: brufin-release-apk
@@ -94,7 +126,7 @@ jobs:
           retention-days: 14
 
   publish-release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: needs.build-debug-apk.outputs.release_tag != ''
     needs: build-debug-apk
     runs-on: ubuntu-latest
     permissions:
@@ -112,13 +144,20 @@ jobs:
       - name: Publish versioned GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.build-debug-apk.outputs.release_tag }}
         run: |
-          notes_file=".github/release-notes/${GITHUB_REF_NAME}.md"
-          if [ ! -f "$notes_file" ]; then
-            echo "Missing release notes: $notes_file" >&2
-            exit 1
+          tag="$RELEASE_TAG"
+          notes_file=".github/release-notes/$tag.md"
+          test -s "$notes_file"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --title "BruFin $tag" --notes-file "$notes_file" release-assets/app-release.apk
+          else
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+            gh release upload "$tag" release-assets/app-release.apk --clobber
           fi
-          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --title "BruFin $GITHUB_REF_NAME" --notes-file "$notes_file"
+          gh release view "$tag" --json url,assets --jq '{url,files:[.assets[].name]}'
+          if [[ "$tag" == v0.9.8 ]]; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$tag"
+            curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/app-release.apk" -o "$RUNNER_TEMP/latest.apk"
+            cmp release-assets/app-release.apk "$RUNNER_TEMP/latest.apk"
           fi
-          gh release upload "$GITHUB_REF_NAME" release-assets/app-release.apk --clobber

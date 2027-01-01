@@ -17,6 +17,7 @@ import { CardEditor, type CardActions } from './CardEditor';
 
 interface Props extends CardActions {
   preferredCard?: string;
+  initialType: TransactionType;
   rows: Transaction[];
   isOpen: boolean;
   onClose: () => void;
@@ -31,7 +32,7 @@ interface Props extends CardActions {
 }
 
 export const QuickAddModal: React.FC<Props> = ({
-  rows, preferredCard,
+  rows, preferredCard, initialType,
   isOpen,
   onClose,
   onSave,
@@ -124,6 +125,7 @@ export const QuickAddModal: React.FC<Props> = ({
     : categories;
 
   useEffect(() => {
+    if (!isOpen) return;
     setAddingCard(false);
     setCopying(false);
     showCalculator(false);
@@ -141,17 +143,15 @@ export const QuickAddModal: React.FC<Props> = ({
     } else {
       handleClear();
     }
-  }, [initialData, isOpen]);
+  }, [initialData, isOpen, initialType]);
 
   const handleClear = () => {
-    setType('Expense');
-    setCategory(getCategoryOptions('Expense', expenseCategories)[0]?.name || EXPENSE_CATEGORIES[0].name);
+    handleTypeChange(initialType);
     setCustomCategory('');
     setDescription('');
     setAmount('');
-    if (frequent[0]?.type === 'Expense') setCategory(frequent[0].category);
-    setPaymentMode(active.find(c => c.name === preferredCard)?.name ||
-      (frequent[0]?.type === 'Expense' ? frequent[0].paymentMode : paymentModes[0]?.name || 'UPI'));
+    const preferred = active.find(c => c.name === preferredCard);
+    if (preferred && initialType === 'Expense') setPaymentMode(preferred.name);
     setCustomPaymentMode('');
     setDate(getTodayDateString());
     setRemarks('');
@@ -171,7 +171,7 @@ export const QuickAddModal: React.FC<Props> = ({
     const preferred = !editing && favourites(rows,newType).find(t =>
       options.some(c=>c.name===t.category) && paymentModes.some(m=>m.name===t.paymentMode));
     if (preferred) setPaymentMode(preferred.paymentMode);
-    else if (!paymentModes.some(m => m.name === paymentMode)) setPaymentMode(paymentModes[0]?.name || 'Other');
+    else if (!editing || !paymentModes.some(m => m.name === paymentMode)) setPaymentMode(paymentModes[0]?.name || 'Other');
     setCategory(preferred?.category || options[0]?.name || (newType === 'Expense' ? EXPENSE_CATEGORIES[0].name : INCOME_CATEGORIES[0].name));
     setShowNewCategory(false);
     setNewCategoryName('');

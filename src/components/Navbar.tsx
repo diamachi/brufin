@@ -192,7 +192,7 @@ const NavbarComponent: React.FC<Props> = ({
                   : 'pointer-events-none max-h-0 -translate-y-1 opacity-0'
               }`}
             >
-              <div className="overflow-hidden rounded-2xl border border-[var(--brufin-line)] bg-[var(--brufin-canvas)]/95 p-1.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface)] dark:shadow-black/40">
+              <div className="overflow-hidden rounded-2xl border border-[var(--brufin-line)] bg-[var(--brufin-surface)] p-1.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl dark:border-[var(--brufin-line)] dark:bg-[var(--brufin-surface)] dark:shadow-black/40">
                 <div className="px-2.5 pb-1.5 pt-2 text-xs font-bold tracking-[0.14em] text-slate-400 dark:text-slate-500">
                   FILTER BY MONTH
                 </div>

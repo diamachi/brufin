@@ -43,7 +43,8 @@ interface Props {
   onUpdateInvestments: (items: InvestmentItem[]) => Promise<boolean>;
   loans?: LoanItem[];
   onUpdateLoans?: (loans: LoanItem[]) => Promise<boolean>;
-  initialSubTab?: InvestSubTab;
+  activeSubTab: InvestSubTab;
+  setActiveSubTab: (tab: InvestSubTab) => void;
 }
 
 const InvestmentsViewComponent: React.FC<Props> = ({
@@ -51,10 +52,9 @@ const InvestmentsViewComponent: React.FC<Props> = ({
   onUpdateInvestments,
   loans = [],
   onUpdateLoans = async () => false,
-  initialSubTab = 'investments',
+  activeSubTab, setActiveSubTab,
 }) => {
   React.useContext(Privacy);
-  const [activeSubTab, setActiveSubTab] = useState<InvestSubTab>(initialSubTab);
 
   // Modal state for adding/editing investments
   const [isModalOpen, setIsModalOpen] = useState(false);

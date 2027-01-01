@@ -9,6 +9,7 @@ import { ViewTab } from '../types';
 
 interface Props {
   activeTab: ViewTab;
+  investSubTab: 'investments' | 'loans';
   onTabChange: (tab: ViewTab) => void;
   onOpenQuickAdd: () => void;
   onOpenLoans?: () => void;
@@ -21,7 +22,7 @@ const moreItems: { id: ViewTab | 'loans'; label: string; icon: React.ComponentTy
   { id: 'loans', label: 'Loans', icon: Banknote },
 ];
 
-const BottomNavComponent: React.FC<Props> = ({ activeTab, onTabChange, onOpenQuickAdd, onOpenLoans }) => {
+const BottomNavComponent: React.FC<Props> = ({ activeTab, investSubTab, onTabChange, onOpenQuickAdd, onOpenLoans }) => {
   const [moreOpen, setMoreOpen] = useState(false);
   const sheet = useModalDialog<HTMLDivElement>(moreOpen, () => setMoreOpen(false));
   const isExpensesActive = activeTab === 'expenses';
@@ -70,7 +71,7 @@ const BottomNavComponent: React.FC<Props> = ({ activeTab, onTabChange, onOpenQui
                 <button
                   key={id}
                   onClick={() => handleSelect(id)}
-                  aria-current={activeTab === id ? 'page' : undefined}
+                  aria-current={(activeTab === 'investments' ? investSubTab : activeTab) === id ? 'page' : undefined}
                 >
                   <span className="bf-page-icon"><Icon className="h-5 w-5" /></span>
                   <strong className="flex-1">{label}</strong>

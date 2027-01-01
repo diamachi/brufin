@@ -343,31 +343,12 @@ export const AddRecurringModal: React.FC<Props> = ({
               <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
                 Due Day of Month
               </label>
-              <input
-                type="number"
-                min="1"
-                max="31"
-                placeholder="5"
-                aria-label="Due day of month" required value={dueDay}
-                onChange={(e) => setDueDay(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white font-bold focus:outline-none"
-              />
-              <div className="flex flex-wrap gap-1 mt-1">
-                {[1, 5, 10, 15, 25].map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => setDueDay(d.toString())}
-                    className={`rounded border px-2 py-1 text-xs font-bold transition-colors cursor-pointer ${
-                      dueDay === d.toString()
-                        ? 'brufin-selected'
-                        : 'border-transparent bg-[var(--brufin-surface-alt)] text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    {d}
-                  </button>
+              <select aria-label="Due day of month" required value={dueDay}
+                onChange={e => setDueDay(e.target.value)}>
+                {Array.from({ length: 31 }, (_, i) => (
+                  <option key={i + 1} value={i + 1}>{i + 1}</option>
                 ))}
-              </div>
+              </select>
             </div>
 
             <div>
@@ -377,7 +358,6 @@ export const AddRecurringModal: React.FC<Props> = ({
               <select
                 aria-label="Payment method" value={paymentMode}
                 onChange={(e) => setPaymentMode(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-white font-medium focus:outline-none"
               >
                 {!paymentModes.some(m => m.name === paymentMode) && <option value={paymentMode}>{paymentMode} (previous)</option>}
                 {paymentModes.map((pm) => (
@@ -395,7 +375,6 @@ export const AddRecurringModal: React.FC<Props> = ({
             <select
               aria-label="Bill category" value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-white font-medium focus:outline-none"
             >
               {categoryOptions.map((c) => (
                 <option key={c.name} value={c.name}>{c.name}</option>
@@ -407,10 +386,10 @@ export const AddRecurringModal: React.FC<Props> = ({
           <div className="p-3 rounded-2xl bg-amber-50/60 dark:bg-[var(--brufin-surface-alt)]/60 border border-amber-200/60 dark:border-[var(--brufin-line)] flex items-center justify-between">
             <div className="break-words pr-2">
               <span className="text-xs text-amber-800 dark:text-[var(--brufin-accent-ink)] font-bold uppercase block tracking-wider">
-                Monthly Card Preview
+                Monthly bill
               </span>
               <p className="text-xs font-bold text-slate-800 dark:text-slate-200 break-words">
-                {name || 'Bill Name'} • Due on {dueDay || '5'}th
+                {name || 'Bill Name'} • Due day {dueDay}
               </p>
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 Via {paymentMode} • {category}

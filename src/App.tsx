@@ -170,7 +170,10 @@ export const App: React.FC = () => {
   }
   const [tool, openTool] = useState<'search'|''>('');
   const [activeTab, selectTab] = useState<ViewTab>('dashboard');
-  const setActiveTab = useCallback((tab:ViewTab) => {
+  const [investSubTab, setInvestSubTab] = useState<InvestSubTab>('investments');
+  const setActiveTab = useCallback((tab: ViewTab, subTab: InvestSubTab = 'investments') => {
+    if (tab === 'investments') setInvestSubTab(subTab);
+    window.scrollTo(0, 0);
     openTool('');
     selectTab(tab);
   }, []);
@@ -178,7 +181,6 @@ export const App: React.FC = () => {
     openTool(next);
     window.scrollTo(0,0);
   };
-  const [investSubTab, setInvestSubTab] = useState<InvestSubTab>('investments');
   const [preferredCard, prefer] = useState('');
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
@@ -297,12 +299,6 @@ export const App: React.FC = () => {
     }
   }, [hasOnboarded, balancePromptsEnabled, monthlyBalances]);
 
-  /** Open the investments workspace on a specific sub-tab (e.g. loans). */
-  const openInvestments = useCallback((sub: InvestSubTab) => {
-    setInvestSubTab(sub);
-    setActiveTab('investments');
-  }, []);
-
   // Compute available months from transactions & balances
   const availableMonths = useMemo(() => {
     const monthSet = new Set<string>();
@@ -362,7 +358,7 @@ export const App: React.FC = () => {
   const goIncome = useCallback(() => setActiveTab('income'), []);
   const goCards = useCallback(() => setActiveTab('cards'), []);
   const goBalances = useCallback(() => setActiveTab('balances'), []);
-  const goLoans = useCallback(() => openInvestments('loans'), [openInvestments]);
+  const goLoans = useCallback(() => setActiveTab('investments', 'loans'), [setActiveTab]);
 
   const handleCreateCategory = useCallback((type: 'Expense' | 'Income', name: string) => {
     const list = type === 'Expense' ? expenseCategories : incomeCategories;
@@ -866,12 +862,11 @@ export const App: React.FC = () => {
 
           {activeTab === 'investments' && (
             <InvestmentsView
-              key={investSubTab}
               investments={investments}
               onUpdateInvestments={handleUpdateInvestments}
               loans={loans}
               onUpdateLoans={handleUpdateLoans}
-              initialSubTab={investSubTab}
+              activeSubTab={investSubTab} setActiveSubTab={setInvestSubTab}
             />
           )}
           </div>
@@ -886,12 +881,13 @@ export const App: React.FC = () => {
           activeTab={activeTab}
           onTabChange={setActiveTab}
           onOpenQuickAdd={handleOpenQuickAdd}
+          investSubTab={investSubTab}
           onOpenLoans={goLoans}
         />
       </div>
 
       {/* Modals */}
-      <QuickAddModal preferredCard={preferredCard} rows={transactions} plans={plans} onUpdateCreditCards={handleUpdateCreditCards}
+      <QuickAddModal initialType={activeTab === 'income' && !preferredCard ? 'Income' : 'Expense'} preferredCard={preferredCard} rows={transactions} plans={plans} onUpdateCreditCards={handleUpdateCreditCards}
         isOpen={isQuickAddOpen}
         onClose={() => {
           prefer('');

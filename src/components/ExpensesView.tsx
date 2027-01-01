@@ -228,6 +228,11 @@ const ExpensesViewComponent: React.FC<Props> = ({
         eyebrow={`Expenses · ${period ? periodLabel(period) : selectedMonth === 'All' ? 'All Time' : formatMonthYear(selectedMonth)}`}
         value={formatINR(totalExpenseAmount)}
         tone="accent"
+        action={
+          <button type="button" onClick={add} className="bf-btn bf-main inline-flex items-center gap-1.5">
+            <Plus size={16} aria-hidden /> Add expense
+          </button>
+        }
         description={
           <>
             {expenseTransactions.length} {expenseTransactions.length === 1 ? 'transaction' : 'transactions'}
@@ -458,15 +463,14 @@ const ExpensesViewComponent: React.FC<Props> = ({
         {/* Filter Dropdowns */}
         {showFilters && (
           <div className="p-3 rounded-2xl bg-white dark:bg-[var(--brufin-surface)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] shadow-sm space-y-2.5 animate-fadeIn text-xs">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
                   Category
                 </label>
                 <select
-                  value={categoryFilter}
+                  aria-label="Category" value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-2.5 py-1.5 text-xs text-slate-800 dark:text-white focus:outline-none"
                 >
                   <option value="All">All Categories</option>
                   {categoryOptions.map((c) => (
@@ -480,9 +484,8 @@ const ExpensesViewComponent: React.FC<Props> = ({
                   Payment Method
                 </label>
                 <select
-                  value={paymentModeFilter}
+                  aria-label="Payment method" value={paymentModeFilter}
                   onChange={(e) => setPaymentModeFilter(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-2.5 py-1.5 text-xs text-slate-800 dark:text-white focus:outline-none"
                 >
                   <option value="All">All Payment Modes</option>
                   {paymentModes.map((pm) => (
@@ -517,8 +520,7 @@ const ExpensesViewComponent: React.FC<Props> = ({
                 ? <><h4>No matches</h4><button className="bf-btn" onClick={() => {
                   setSearchQuery(''); setCategoryFilter('All'); setPaymentModeFilter('All'); reset();
                 }}>Show all expenses</button></>
-                : <><p className="text-sm">Record a purchase to start your history.</p>
-                  <button className="bf-btn bf-main" onClick={add}>Add first expense</button></>}
+                : <p className="text-sm">Record a purchase to start your history.</p>}
             </div>
           </div>
         ) : (

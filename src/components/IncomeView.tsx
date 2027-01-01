@@ -197,7 +197,7 @@ const IncomeViewComponent: React.FC<Props> = ({
             <button
               type="button"
               onClick={onOpenQuickAdd}
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-[var(--brufin-accent-bg)] px-4 py-2.5 text-xs font-bold text-white shadow-md transition-all hover:bg-[var(--brufin-accent-bg-hover)] cursor-pointer"
+              className="bf-btn bf-main inline-flex items-center gap-1.5"
             >
               <Plus className="h-3.5 w-3.5" />
               <span className="whitespace-nowrap">Add Income</span>
@@ -253,9 +253,8 @@ const IncomeViewComponent: React.FC<Props> = ({
                   Income Category
                 </label>
                 <select
-                  value={categoryFilter}
+                  aria-label="Category" value={categoryFilter}
                   onChange={(e) => { setCategoryFilter(e.target.value); setPaymentModeFilter('All'); }}
-                  className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-2.5 py-2 text-xs text-slate-800 dark:text-white focus:outline-none"
                 >
                   <option value="All">All Categories</option>
                   {categoryOptions.map((c) => (
@@ -269,9 +268,8 @@ const IncomeViewComponent: React.FC<Props> = ({
                   Received Via
                 </label>
                 <select
-                  value={paymentModeFilter}
+                  aria-label="Received via" value={paymentModeFilter}
                   onChange={(e) => setPaymentModeFilter(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-[var(--brufin-surface-alt)] border border-[var(--brufin-line)] dark:border-[var(--brufin-line)] rounded-xl px-2.5 py-2 text-xs text-slate-800 dark:text-white focus:outline-none"
                 >
                   <option value="All">All Channels</option>
                   {channels.map(channel => (
