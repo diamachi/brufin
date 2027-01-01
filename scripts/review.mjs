@@ -128,7 +128,7 @@ try {
   assert.equal((await ledger())[1].length,6);
   console.log('Automated five saves, four control clicks plus amount fill, median ms',times.sort((a,b)=>a-b)[2]);
   for (const width of [320, 360, 412, 1024, viewport.width]) {
-    await page.setViewportSize({width,height:viewport.height});
+    await page.setViewportSize({width,height:width < 760 ? 560 : viewport.height});
     const centers = await page.locator('.app-header-grid').evaluate(async header => {
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const midpoint = el => {
@@ -169,6 +169,7 @@ try {
     assert.ok(Math.abs(label.x - month.x) < 1);
     assert.ok(Math.abs(label.y - month.y) < 1);
   }
+  await page.setViewportSize(viewport);
   assert.equal(await button('Plan').count(),0);
   await page.locator('[data-tour=settings]:visible').first().click();
   await page.locator('#settings-tab-payment').waitFor();

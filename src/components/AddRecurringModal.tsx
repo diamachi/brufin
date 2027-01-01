@@ -3,7 +3,7 @@
  */
 import { useModalDialog } from '../hooks/useModalDialog';
 import { instalment } from '../utils/financeMath';
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Check, Calculator, CalendarClock, Repeat } from 'lucide-react';
 import { RecurringPayment, CreditCard, PaymentMethodItem } from '../types';
@@ -12,7 +12,6 @@ import { formatINR, getCurrentMonthKey } from '../utils/dateUtils';
 
 interface Props {
   defaultMonth?: string;
-  isOpen: boolean;
   onClose: () => void;
   onSave: (payment: RecurringPayment) => Promise<boolean>;
   initialData?: RecurringPayment | null;
@@ -23,7 +22,6 @@ interface Props {
 
 export const AddRecurringModal: React.FC<Props> = ({
   defaultMonth = getCurrentMonthKey(),
-  isOpen,
   onClose,
   onSave,
   initialData,
@@ -43,40 +41,14 @@ export const AddRecurringModal: React.FC<Props> = ({
   const [totalAmount, setTotalAmount] = useState(initialData?.totalAmount ? initialData.totalAmount.toString() : '');
   const [durationMonths, setDurationMonths] = useState(initialData?.durationMonths ? initialData.durationMonths.toString() : '6');
   const [isOngoing, setIsOngoing] = useState(!initialData?.durationMonths);
-  const [paymentMode, setPaymentMode] = useState(initialData?.paymentMode || 'UPI');
+  const [paymentMode, setPaymentMode] = useState(() => initialData?.paymentMode ||
+    paymentMethods.find(m => m.name === 'UPI')?.name || paymentMethods[0]?.name || 'UPI');
   const [dueDay, setDueDay] = useState(initialData?.dueDay ? initialData.dueDay.toString() : '5');
   const [busy, wait] = useState(false);
-  const dialog = useModalDialog<HTMLDivElement>(isOpen, () => { if (!busy) onClose(); });
+  const dialog = useModalDialog<HTMLDivElement>(true, () => { if (!busy) onClose(); });
   const [error, setError] = useState('');
 
-  const [startMonth, setStartMonth] = useState(defaultMonth);
-  // Sync when initialData changes
-  useEffect(() => {
-    setError('');
-    setStartMonth(initialData ? initialData.startMonth ?? '' : defaultMonth);
-    if (initialData) {
-      setName(initialData.name || '');
-      setCategory(initialData.category || defaultCategory);
-      setMonthlyAmount(initialData.amount ? initialData.amount.toString() : '');
-      setTotalAmount(initialData.totalAmount ? initialData.totalAmount.toString() : '');
-      setDurationMonths(initialData.durationMonths ? initialData.durationMonths.toString() : '6');
-      setIsOngoing(!initialData.durationMonths);
-      setPaymentMode(initialData.paymentMode || 'UPI');
-      setDueDay(initialData.dueDay ? initialData.dueDay.toString() : '5');
-      setBillingMode(initialData.billingType || (initialData.totalAmount ? 'total_split' : 'monthly'));
-    } else {
-      setName('');
-      setCategory(defaultCategory);
-      setMonthlyAmount('');
-      setTotalAmount('');
-      setDurationMonths('6');
-      setIsOngoing(true);
-      setPaymentMode(paymentMethods.find(m => m.name === 'UPI')?.name ?? paymentMethods[0]?.name ?? 'UPI');
-      setDueDay('5');
-      setBillingMode('monthly');
-      setError('');
-    }
-  }, [initialData, isOpen, defaultCategory, defaultMonth]);
+  const [startMonth, setStartMonth] = useState(initialData ? initialData.startMonth ?? '' : defaultMonth);
 
   const paymentModes = useMemo(() => getPaymentModes(creditCards.filter(c => !c.archived), paymentMethods), [creditCards, paymentMethods]);
   const categoryOptions = useMemo(() => {
@@ -96,7 +68,6 @@ export const AddRecurringModal: React.FC<Props> = ({
     return mos > 0 ? instalment(tot, mos, 0) : 0;
   }, [billingMode, monthlyAmount, totalAmount, durationMonths]);
 
-  if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

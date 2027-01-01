@@ -911,10 +911,9 @@ export const App: React.FC = () => {
         onCreatePaymentMethod={handleCreatePaymentMethod}
       />
 
-      <AddRecurringModal
+      {isAddRecurringOpen && <AddRecurringModal
         defaultMonth={selectedMonth === 'All' ? getCurrentMonthKey() : selectedMonth}
         initialData={editingBill}
-        isOpen={isAddRecurringOpen}
         onClose={() => setIsAddRecurringOpen(false)}
         onSave={async bill => {
           if (editingBill && !getLocalDatabaseData().recurringPayments.includes(editingBill)) return false;
@@ -923,7 +922,7 @@ export const App: React.FC = () => {
         creditCards={creditCards}
         paymentMethods={paymentMethods}
         expenseCategories={expenseCategories}
-      />
+      />}
 
       {isSettingsOpen && <React.Suspense fallback={null}><SettingsModal
         plans={plans} creditCards={creditCards} onUpdateCreditCards={handleUpdateCreditCards}
